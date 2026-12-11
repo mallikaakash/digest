@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.next/
+.turbo/
+.taste-skill/
+coverage/
+*.log
+
+# Skill symlinks are machine-local (see scripts/setup-skills.sh)
+.cursor/skills/*
+!.cursor/skills/README.md
