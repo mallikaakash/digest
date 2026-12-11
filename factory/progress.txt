@@ -34,4 +34,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-011: reader split-pane chat, citation chips, PDF page focus.
 
+2025-12-11 — US-012: study_goals table, generate/PATCH APIs, Goals tab UI.
+
 ---

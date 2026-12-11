@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { ChatCitation } from "@/lib/chat/types";
 
-import { PaperChatPanel } from "./paper-chat-panel";
+import { ReaderSidePanel } from "./reader-side-panel";
 import { PdfViewer } from "./pdf-viewer";
 
 import styles from "./reader-workspace.module.css";
@@ -32,7 +32,11 @@ export function ReaderWorkspace({ paperId, fileUrl, chatEnabled }: ReaderWorkspa
       <div className={styles.pdfColumn} id="pdf-viewer-anchor">
         <PdfViewer paperId={paperId} fileUrl={fileUrl} pageNumber={focusPage} />
       </div>
-      <PaperChatPanel paperId={paperId} enabled={chatEnabled} onCitationClick={handleCitationClick} />
+      <ReaderSidePanel
+        paperId={paperId}
+        chatEnabled={chatEnabled}
+        onCitationClick={handleCitationClick}
+      />
     </div>
   );
 }

@@ -22,6 +22,13 @@
       "when": 1796976295361,
       "tag": "0002_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796976807238,
+      "tag": "0003_study_goals",
+      "breakpoints": true
     }
   ]
 }

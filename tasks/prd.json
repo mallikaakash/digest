@@ -194,7 +194,7 @@
         "Integration test: generate then complete one goal"
       ],
       "priority": 12,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-010"
       ]
