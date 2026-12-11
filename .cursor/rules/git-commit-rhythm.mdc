@@ -1,11 +1,11 @@
 ---
-description: Commit work at regular intervals with clear messages
+description: Commit work and log progress at regular intervals with clear messages
 alwaysApply: true
 ---
 
-# Git commit rhythm
+# Git commit rhythm & progress storage
 
-Keep `digest` under version control with small, frequent commits.
+Keep `digest` under version control with small, frequent commits **and** a human-readable progress log.
 
 ## When to commit
 
@@ -13,6 +13,12 @@ Keep `digest` under version control with small, frequent commits.
 - At least **once per agent session** if anything in the repo changed.
 - Before switching topics (e.g. from frontend to backend) if there are uncommitted changes.
 - Do **not** batch unrelated changes into one large commit.
+
+## Progress storage (in addition to git)
+
+1. Append a dated bullet to `factory/progress.txt` when finishing a meaningful slice (feature, doc, story, or analysis).
+2. Format: `YYYY-MM-DD — <what shipped or decided> (optional: US-XXX)`.
+3. Git history remains the source of truth; `factory/progress.txt` is the skimmable session log.
 
 ## How to commit
 
@@ -28,6 +34,16 @@ Keep `digest` under version control with small, frequent commits.
 - `fix: …` bugfix
 - `docs: …` documentation only
 
-## If the user said “keep committing at regular intervals”
+## Standing permission (project owner)
 
-Treat that as standing permission to **create commits without asking each time**, as long as changes stay in this repo and exclude secrets.
+The owner asked to **commit and store progress at regular intervals**. Agents may **create commits without asking each time**, as long as changes stay in this repo and exclude secrets. Update `factory/progress.txt` in the same rhythm when work is meaningful.
+
+## Optional automation
+
+Local timer (does not replace intentional commits after logical units):
+
+```bash
+while sleep 1800; do ./scripts/auto-commit.sh; done
+```
+
+`./scripts/auto-commit.sh` creates `chore: autosave` snapshots when the tree is dirty and safe to stage.

@@ -12,7 +12,7 @@ Workspace for spec-driven builds (PRD → architecture → design → verify loo
 
 Full guide: [docs/FACTORY.md](docs/FACTORY.md). Ecosystem survey: [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md).
 
-Current phase: read `factory/PHASE` (`architect` until PRD is approved).
+Current phase: read `factory/PHASE` (`execute` — PRD approved 2025-12-11; see `docs/PRD.md`).
 
 ## Skills
 
