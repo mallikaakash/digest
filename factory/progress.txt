@@ -40,4 +40,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-014: multi-paper chat sessions (max 3) with cross-paper citations.
 
+2025-12-11 — US-017: marketing landing hero, feature grid, library CTA, landing e2e.
+
 ---

@@ -271,7 +271,7 @@
         "Playwright: no console errors on /"
       ],
       "priority": 17,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-001"
       ]

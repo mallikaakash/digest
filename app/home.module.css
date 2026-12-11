@@ -1,42 +1,245 @@
-.main {
-  max-width: 40rem;
+.page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  position: relative;
+  isolation: isolate;
+}
+
+.page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 0%, rgba(250, 204, 21, 0.08), transparent 35%),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(255, 255, 255, 0.015) 2px,
+      rgba(255, 255, 255, 0.015) 3px
+    );
+}
+
+.topbar {
+  max-width: 70rem;
   margin: 0 auto;
-  padding: 5rem 1.5rem 4rem;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.topNav {
+  display: flex;
+  gap: 1rem;
+}
+
+.topNav a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.topNav a:hover {
+  color: var(--accent);
+}
+
+.hero {
+  padding: 4rem 1.5rem 3rem;
+}
+
+.heroInner {
+  max-width: 70rem;
+  margin: 0 auto;
 }
 
 .eyebrow {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.75rem;
   color: var(--muted);
   font-size: 0.85rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-.main h1 {
-  margin: 0 0 1rem;
-  font-size: clamp(2.5rem, 8vw, 3.5rem);
+.hero h1 {
+  margin: 0;
+  max-width: 18ch;
+  font-size: clamp(2.75rem, 6vw, 3.5rem);
   line-height: 1.05;
 }
 
-.lead {
-  margin: 0 0 1.75rem;
-  color: #d4d4d8;
-  font-size: 1.05rem;
+.highlight {
+  color: var(--accent);
 }
 
-.cta {
+.lead {
+  margin: 1.25rem 0 0;
+  max-width: 42rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.55;
+}
+
+.chips {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip,
+.chipAccent {
+  border-radius: 9999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+}
+
+.chip {
+  color: var(--muted);
+}
+
+.chipAccent {
+  border-color: transparent;
+  background: rgba(250, 204, 21, 0.14);
+  color: var(--fg);
+}
+
+.heroCtas {
+  margin-top: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.ctaPrimary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0 1.1rem;
+  padding: 0 1.25rem;
   border-radius: 9999px;
-  background: #f4f4f5;
-  color: #0a0a0b;
+  background: var(--accent);
+  color: #fff;
   font-weight: 600;
+  text-decoration: none;
+  transition: opacity 150ms ease;
+}
+
+.ctaPrimary:hover {
+  opacity: 0.92;
+}
+
+.ctaGhost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  color: var(--fg);
   text-decoration: none;
 }
 
-.cta:hover {
-  background: #ffffff;
+.sectionInner {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.problem {
+  padding: 3rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.problem h2,
+.features h2,
+.closer h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+}
+
+.problem p,
+.sectionLead {
+  margin: 0;
+  max-width: 45rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.features {
+  padding: 3.5rem 0;
+}
+
+.sectionLead {
+  margin-bottom: 1.5rem;
+}
+
+.featureGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.featureCard {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 1rem 1.1rem;
+}
+
+.featureCard h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+}
+
+.featureCard p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.closer {
+  padding: 3.5rem 0 4rem;
+  text-align: center;
+}
+
+.closer p {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+}
+
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 1.25rem 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.footer p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaPrimary {
+    transition: none;
+  }
 }
