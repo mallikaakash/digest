@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { mutationHeaders } from "./helpers";
+
 const MINIMAL_PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
   "utf8",
@@ -31,6 +33,7 @@ test.describe("library page", () => {
     const title = `Playwright Seed ${Date.now()}`;
 
     const upload = await request.post("/api/v1/papers", {
+      headers: mutationHeaders(),
       multipart: {
         file: {
           name: "seed.pdf",

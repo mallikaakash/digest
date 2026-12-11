@@ -1,0 +1,20 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  gap: 1rem;
+  height: calc(100vh - 7.5rem);
+  min-height: 24rem;
+}
+
+.pdfColumn {
+  min-height: 0;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(20rem, 1fr) minmax(16rem, 0.9fr);
+    height: auto;
+  }
+}

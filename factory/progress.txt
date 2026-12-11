@@ -32,4 +32,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-010: POST /api/v1/papers/:id/chat RAG + cited JSON response.
 
+2025-12-11 — US-011: reader split-pane chat, citation chips, PDF page focus.
+
 ---

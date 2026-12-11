@@ -2,7 +2,7 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
-import { PdfViewer } from "@/components/reader/pdf-viewer";
+import { ReaderWorkspace } from "@/components/reader/reader-workspace";
 import { IngestBadge } from "@/components/library/ingest-badge";
 import { getDb } from "@/db";
 import { papers } from "@/db/schema/papers";
@@ -45,9 +45,11 @@ export default async function PaperReaderPage({ params }: PageProps) {
       </header>
       <main className={styles.main}>
         {canRenderPdf ? (
-          <div className={styles.viewerFrame}>
-            <PdfViewer paperId={paper.id} fileUrl={`/api/v1/papers/${paper.id}/file`} />
-          </div>
+          <ReaderWorkspace
+            paperId={paper.id}
+            fileUrl={`/api/v1/papers/${paper.id}/file`}
+            chatEnabled
+          />
         ) : (
           <p className={styles.notice}>
             PDF will appear after ingest completes. Run{" "}

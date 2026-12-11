@@ -7,9 +7,10 @@ import styles from "./pdf-viewer.module.css";
 type PdfViewerProps = {
   paperId: string;
   fileUrl: string;
+  pageNumber?: number;
 };
 
-export function PdfViewer({ paperId, fileUrl }: PdfViewerProps) {
+export function PdfViewer({ paperId, fileUrl, pageNumber = 1 }: PdfViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [pageLabel, setPageLabel] = useState("Loading PDF…");
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +18,7 @@ export function PdfViewer({ paperId, fileUrl }: PdfViewerProps) {
   useEffect(() => {
     let cancelled = false;
 
-    async function renderFirstPage(): Promise<void> {
+    async function renderPage(): Promise<void> {
       setError(null);
       setPageLabel("Loading PDF…");
 
@@ -34,7 +35,8 @@ export function PdfViewer({ paperId, fileUrl }: PdfViewerProps) {
           return;
         }
 
-        const page = await pdf.getPage(1);
+        const targetPage = Math.min(Math.max(1, pageNumber), pdf.numPages);
+        const page = await pdf.getPage(targetPage);
         const viewport = page.getViewport({ scale: 1.25 });
         const canvas = canvasRef.current;
         if (!canvas) {
@@ -56,7 +58,7 @@ export function PdfViewer({ paperId, fileUrl }: PdfViewerProps) {
         }).promise;
 
         if (!cancelled) {
-          setPageLabel(`Page 1 of ${pdf.numPages}`);
+          setPageLabel(`Page ${targetPage} of ${pdf.numPages}`);
         }
       } catch (err) {
         if (!cancelled) {
@@ -67,12 +69,12 @@ export function PdfViewer({ paperId, fileUrl }: PdfViewerProps) {
       }
     }
 
-    void renderFirstPage();
+    void renderPage();
 
     return () => {
       cancelled = true;
     };
-  }, [fileUrl, paperId]);
+  }, [fileUrl, paperId, pageNumber]);
 
   return (
     <section className={styles.viewer} data-testid="pdf-viewer-root" aria-label="PDF viewer">

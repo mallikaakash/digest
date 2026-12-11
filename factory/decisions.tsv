@@ -11,3 +11,4 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T09:00:00Z	US-015	complete	/api/v1/search hybrid ILIKE + pgvector cosine	userStories.US-015.passes=true
 2025-12-11T09:10:00Z	US-016	complete	settings singleton row; API keys env-only	userStories.US-016.passes=true
 2025-12-11T09:20:00Z	US-010	complete	RAG chunks + OpenAI/Ollama JSON chat citations	userStories.US-010.passes=true
+2025-12-11T09:30:00Z	US-011	complete	ReaderWorkspace chat panel + citation page jump	userStories.US-011.passes=true
