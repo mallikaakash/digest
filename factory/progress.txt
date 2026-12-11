@@ -30,4 +30,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-016: settings table, GET/PATCH /api/v1/settings, test connection, /settings UI.
 
+2025-12-11 — US-010: POST /api/v1/papers/:id/chat RAG + cited JSON response.
+
 ---
