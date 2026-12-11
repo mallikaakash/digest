@@ -98,7 +98,7 @@
         "Failed ingest sets ingestStatus failed with retriable error message"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-004",
         "US-005"

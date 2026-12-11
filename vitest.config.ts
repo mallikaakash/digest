@@ -6,6 +6,9 @@ export default defineConfig({
     environment: "node",
     fileParallelism: false,
     include: ["db/**/*.test.ts", "lib/**/*.test.ts"],
+    env: {
+      EMBEDDING_PROVIDER: "deterministic",
+    },
   },
   resolve: {
     alias: {

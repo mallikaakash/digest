@@ -31,6 +31,12 @@ export DATABASE_URL=postgresql://digest:digest@localhost:5432/digest
 curl -s http://localhost:3000/api/v1/health
 ```
 
+Embeddings: set `OPENAI_API_KEY`, or `EMBEDDING_PROVIDER=deterministic` for local/tests. After adding a paper, run ingest:
+
+```bash
+curl -s -X POST "http://localhost:3000/api/v1/papers/<paper-id>/ingest"
+```
+
 After container start (or on deploy), apply migrations before serving traffic. Development: run `./scripts/migrate.sh` once `db` is healthy.
 
 ## Commits

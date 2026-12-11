@@ -18,4 +18,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-005: multipart PDF upload on POST /api/v1/papers, 32MB default cap, source=upload.
 
+2025-12-11 — US-006: ingest pipeline (unpdf extract, chunk, embed), POST /api/v1/papers/:id/ingest, deterministic/OpenAI embeddings.
+
 ---
