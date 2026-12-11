@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     fileParallelism: false,
-    include: ["db/**/*.test.ts"],
+    include: ["db/**/*.test.ts", "lib/**/*.test.ts"],
   },
   resolve: {
     alias: {

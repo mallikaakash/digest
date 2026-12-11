@@ -2,3 +2,4 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T07:35:00Z	US-001	complete	Next.js 15 + pnpm scaffold; verify.sh enforces tsc and build	userStories.US-001.passes=true
 2025-12-11T07:50:00Z	US-002	complete	Compose pg16+pgvector, Drizzle 0000_init, health API, db-integration in verify	userStories.US-002.passes=true
 2025-12-11T08:05:00Z	US-003	complete	papers/chunks tables, vector(1536), ON DELETE CASCADE, vitest in verify	userStories.US-003.passes=true
+2025-12-11T08:20:00Z	US-004	complete	POST /api/v1/papers arxivId import, PDF on disk, idempotent	userStories.US-004.passes=true
