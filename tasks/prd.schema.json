@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "digest factory prd",
+  "type": "object",
+  "required": ["project", "description", "userStories"],
+  "properties": {
+    "project": { "type": "string" },
+    "branchName": { "type": "string" },
+    "description": { "type": "string" },
+    "userStories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "acceptanceCriteria", "priority", "passes"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^US-[0-9]{3}$" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "acceptanceCriteria": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "priority": { "type": "integer", "minimum": 1 },
+          "passes": { "type": "boolean" },
+          "dependsOn": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "backlog": {
+      "type": "array",
+      "items": { "type": "object" }
+    }
+  }
+}

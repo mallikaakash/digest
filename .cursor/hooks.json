@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      { "command": ".cursor/hooks/factory-session-start.sh" }
+    ],
+    "stop": [
+      {
+        "command": ".cursor/hooks/factory-stop.sh",
+        "loop_limit": 5
+      }
+    ]
+  }
+}

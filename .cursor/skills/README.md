@@ -18,3 +18,15 @@ Installed skills:
 | `anti-slop-design` | [wwewtech/anti-slop-design](https://github.com/wwewtech/anti-slop-design) |
 
 Override store path: `CURSOR_USER_SKILLS=/path/to/skills ./scripts/setup-skills.sh`
+
+## Factory vocabulary (personal store)
+
+| Directory | Upstream |
+|-----------|----------|
+| `software-factory` | [mattpocock/skills](https://github.com/mattpocock/skills) — design language for factories |
+
+## Project skills (committed in this repo)
+
+- `phase-0-prd` — PRD architect interview
+- `prd-to-stories` — PRD → `tasks/prd.json`
+- `factory-run` — one story per loop

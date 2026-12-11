@@ -6,7 +6,7 @@ STORE="${CURSOR_USER_SKILLS:-$HOME/Library/Application Support/Cursor/AgentStore
 DEST="$ROOT/.cursor/skills"
 
 mkdir -p "$DEST"
-for name in design-taste-frontend ui-ux-pro-max web-design-engineer anti-slop-design; do
+for name in design-taste-frontend ui-ux-pro-max web-design-engineer anti-slop-design software-factory; do
   src="$STORE/$name"
   if [[ ! -d "$src" ]]; then
     echo "missing skill: $src (install upstream repos into your Agent Store first)" >&2

@@ -1,0 +1,22 @@
+{
+  "project": "digest",
+  "branchName": "factory/mvp",
+  "description": "Replace after Phase 0 — placeholder until prd-to-stories runs",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Phase 0: approve PRD and generate real story queue",
+      "description": "Complete phase-0-prd and prd-to-stories; replace this file with MVP stories",
+      "acceptanceCriteria": [
+        "docs/PRD.md exists with approved MVP and non-goals",
+        "docs/ARCHITECTURE.md exists with auth and tenancy decisions",
+        "tasks/prd.json contains at least 5 stories with verify-backed criteria",
+        "factory/PHASE is execute"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "Meta-story — mark complete only when real product stories replace bootstrap"
+    }
+  ],
+  "backlog": []
+}

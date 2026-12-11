@@ -13,3 +13,6 @@ coverage/
 # Skill symlinks are machine-local (see scripts/setup-skills.sh)
 .cursor/skills/*
 !.cursor/skills/README.md
+!.cursor/skills/phase-0-prd/**
+!.cursor/skills/prd-to-stories/**
+!.cursor/skills/factory-run/**
