@@ -1,5 +1,6 @@
 export * from "./chunks";
 export * from "./papers";
+export * from "./settings";
 
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 

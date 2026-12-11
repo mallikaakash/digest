@@ -15,6 +15,13 @@
       "when": 1796975080227,
       "tag": "0001_papers_chunks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796976295361,
+      "tag": "0002_settings",
+      "breakpoints": true
     }
   ]
 }

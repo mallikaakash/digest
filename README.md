@@ -31,7 +31,7 @@ export DATABASE_URL=postgresql://digest:digest@localhost:5432/digest
 curl -s http://localhost:3000/api/v1/health
 ```
 
-Embeddings: set `OPENAI_API_KEY`, or `EMBEDDING_PROVIDER=deterministic` for local/tests. After adding a paper, run ingest:
+Embeddings: set `OPENAI_API_KEY`, or `EMBEDDING_PROVIDER=deterministic` for local/tests. Chat: configure model and base URL at `/settings` or `PATCH /api/v1/settings`; API keys stay in env (`OPENAI_API_KEY`, optional `OLLAMA_BASE_URL`). After adding a paper, run ingest:
 
 ```bash
 curl -s -X POST "http://localhost:3000/api/v1/papers/<paper-id>/ingest"

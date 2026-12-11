@@ -19,6 +19,7 @@ export default async function LibraryPage() {
           </Link>
           <nav className={styles.nav} aria-label="Primary">
             <Link href="/library">Library</Link>
+            <Link href="/settings">Settings</Link>
           </nav>
         </div>
       </header>

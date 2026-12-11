@@ -255,7 +255,7 @@
         "pnpm exec tsc --noEmit exits 0"
       ],
       "priority": 16,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-002"
       ]
