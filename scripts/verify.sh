@@ -29,6 +29,11 @@ if [[ -f docker-compose.yml ]] && command -v docker >/dev/null 2>&1; then
   echo "verify: docker compose config ok"
   "$ROOT/scripts/db-integration.sh"
   echo "verify: db integration ok"
+  export DATABASE_URL="${DATABASE_URL:-postgresql://digest:digest@localhost:5432/digest}"
+  if grep -q '"test"' package.json; then
+    pnpm test
+    echo "verify: test ok"
+  fi
 fi
 
 echo "verify: all checks passed"

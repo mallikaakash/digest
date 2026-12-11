@@ -12,4 +12,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-002: Docker Compose pgvector Postgres, Drizzle migrate (vector ext), GET /api/v1/health, assert-pgvector script.
 
+2025-12-11 — US-003: papers + chunks Drizzle schema, migration 0001 with FK cascade, vitest paper insert.
+
 ---

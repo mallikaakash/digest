@@ -50,7 +50,7 @@
         "Unit test: insert paper row via Drizzle in test DB"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-002"
       ]
