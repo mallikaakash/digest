@@ -4,13 +4,24 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-echo "verify: digest (stub)"
+echo "verify: digest"
 
-if [[ -f package.json ]]; then
-  if command -v pnpm >/dev/null 2>&1; then
-    pnpm exec tsc --noEmit 2>/dev/null || true
-  fi
+if [[ ! -f package.json ]]; then
+  echo "verify: no package.json (bootstrap only)" >&2
+  exit 1
 fi
 
-# Always pass until application code exists; stories should replace this with real checks.
-exit 0
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "verify: pnpm required" >&2
+  exit 1
+fi
+
+pnpm exec tsc --noEmit
+echo "verify: tsc ok"
+
+if grep -q '"build"' package.json; then
+  pnpm build
+  echo "verify: build ok"
+fi
+
+echo "verify: all checks passed"

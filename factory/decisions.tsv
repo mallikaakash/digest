@@ -1,1 +1,2 @@
 timestamp	story_id	event	summary	predicate_delta
+2025-12-11T07:35:00Z	US-001	complete	Next.js 15 + pnpm scaffold; verify.sh enforces tsc and build	userStories.US-001.passes=true

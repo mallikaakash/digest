@@ -8,6 +8,7 @@ dist/
 .turbo/
 .taste-skill/
 coverage/
+storage/papers/
 *.log
 
 # Skill symlinks are machine-local (see scripts/setup-skills.sh)
