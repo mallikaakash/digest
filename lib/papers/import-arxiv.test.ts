@@ -1,10 +1,9 @@
 import fs from "node:fs/promises";
-import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { POST } from "@/app/api/v1/papers/route";
-import { closeDb, getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
+import { closeDb } from "@/db";
+import { deletePaperById, findPaperByArxivId } from "@/lib/papers/repository";
 import { paperPdfPath } from "@/lib/storage/papers";
 
 const TEST_ARXIV_ID = "1706.03762";
@@ -23,9 +22,8 @@ describe("POST /api/v1/papers (arXiv import)", () => {
   const createdIds: string[] = [];
 
   afterAll(async () => {
-    const db = getDb();
     for (const id of createdIds) {
-      await db.delete(papers).where(eq(papers.id, id));
+      deletePaperById(id);
       await fs.unlink(paperPdfPath(id)).catch(() => undefined);
     }
     await closeDb();
@@ -40,14 +38,10 @@ describe("POST /api/v1/papers (arXiv import)", () => {
   });
 
   it("creates paper, stores PDF, and is idempotent", async () => {
-    const db = getDb();
-    const stale = await db
-      .select({ id: papers.id })
-      .from(papers)
-      .where(eq(papers.arxivId, TEST_ARXIV_ID));
-    for (const row of stale) {
-      await db.delete(papers).where(eq(papers.id, row.id));
-      await fs.unlink(paperPdfPath(row.id)).catch(() => undefined);
+    const stale = findPaperByArxivId(TEST_ARXIV_ID);
+    if (stale) {
+      deletePaperById(stale.id);
+      await fs.unlink(paperPdfPath(stale.id)).catch(() => undefined);
     }
 
     const first = await postPaper(TEST_ARXIV_ID);

@@ -1,15 +1,11 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 
-import { eq } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { chunks } from "@/db/schema/chunks";
-import { papers } from "@/db/schema/papers";
+import { deleteChunksForPaper, insertChunks } from "@/lib/chunks/repository";
 import { EmbeddingProviderError, getEmbeddingProvider } from "@/lib/embeddings/provider";
 import { chunkPageTexts, metadataFallbackChunks } from "@/lib/ingest/chunk";
 import { extractPdfPages } from "@/lib/pdf/extract";
-import { paperPdfPath } from "@/lib/storage/papers";
+import { findPaperById, updatePaper } from "@/lib/papers/repository";
+import { resolvePaperPdfAbsolutePath } from "@/lib/storage/papers";
 
 const EMBED_BATCH_SIZE = 32;
 
@@ -17,15 +13,8 @@ export type IngestResult =
   | { status: "ready"; chunkCount: number }
   | { status: "failed"; error: string };
 
-function resolvePdfAbsolutePath(filePath: string | null, paperId: string): string {
-  if (filePath) {
-    return path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath);
-  }
-  return paperPdfPath(paperId);
-}
-
 async function embedInBatches(texts: string[]): Promise<number[][]> {
-  const provider = getEmbeddingProvider();
+  const provider = await getEmbeddingProvider();
   const embeddings: number[][] = [];
   for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
     const batch = texts.slice(i, i + EMBED_BATCH_SIZE);
@@ -36,19 +25,15 @@ async function embedInBatches(texts: string[]): Promise<number[][]> {
 }
 
 export async function runPaperIngest(paperId: string): Promise<IngestResult> {
-  const db = getDb();
-  const [paper] = await db.select().from(papers).where(eq(papers.id, paperId)).limit(1);
+  const paper = findPaperById(paperId);
   if (!paper) {
     return { status: "failed", error: "Paper not found" };
   }
 
-  await db
-    .update(papers)
-    .set({ ingestStatus: "processing", ingestError: null, updatedAt: new Date() })
-    .where(eq(papers.id, paperId));
+  updatePaper(paperId, { ingestStatus: "processing", ingestError: null });
 
   try {
-    const absolutePath = resolvePdfAbsolutePath(paper.filePath, paperId);
+    const absolutePath = resolvePaperPdfAbsolutePath(paper.filePath, paperId);
     await fs.access(absolutePath);
 
     const pages = await extractPdfPages(absolutePath);
@@ -61,14 +46,14 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
       });
     }
 
-    await db.delete(chunks).where(eq(chunks.paperId, paperId));
+    deleteChunksForPaper(paperId);
 
     const embeddings = await embedInBatches(drafts.map((draft) => draft.content));
     if (embeddings.length !== drafts.length) {
       throw new Error("Embedding count mismatch");
     }
 
-    await db.insert(chunks).values(
+    insertChunks(
       drafts.map((draft, index) => ({
         paperId,
         content: draft.content,
@@ -78,10 +63,7 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
       })),
     );
 
-    await db
-      .update(papers)
-      .set({ ingestStatus: "ready", ingestError: null, updatedAt: new Date() })
-      .where(eq(papers.id, paperId));
+    updatePaper(paperId, { ingestStatus: "ready", ingestError: null });
 
     return { status: "ready", chunkCount: drafts.length };
   } catch (err) {
@@ -92,14 +74,10 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
           ? err.message
           : "Unknown ingest error";
 
-    await db
-      .update(papers)
-      .set({
-        ingestStatus: "failed",
-        ingestError: message,
-        updatedAt: new Date(),
-      })
-      .where(eq(papers.id, paperId));
+    updatePaper(paperId, {
+      ingestStatus: "failed",
+      ingestError: message,
+    });
 
     return { status: "failed", error: message };
   }

@@ -1,28 +1,36 @@
-import { asc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 
 import { getDb } from "@/db";
-import { studyGoals } from "@/db/schema/study-goals";
 
 import type { StudyGoalDto } from "./types";
 
-function mapRow(row: typeof studyGoals.$inferSelect): StudyGoalDto {
+type StudyGoalSqlRow = {
+  id: string;
+  paper_id: string;
+  title: string;
+  description: string | null;
+  completed: number;
+  sort_order: number;
+};
+
+function mapRow(row: StudyGoalSqlRow): StudyGoalDto {
   return {
     id: row.id,
-    paperId: row.paperId,
+    paperId: row.paper_id,
     title: row.title,
     description: row.description,
-    completed: row.completed,
-    sortOrder: row.sortOrder,
+    completed: row.completed === 1,
+    sortOrder: row.sort_order,
   };
 }
 
 export async function listStudyGoalsForPaper(paperId: string): Promise<StudyGoalDto[]> {
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(studyGoals)
-    .where(eq(studyGoals.paperId, paperId))
-    .orderBy(asc(studyGoals.sortOrder), asc(studyGoals.createdAt));
+  const rows = db
+    .prepare(
+      `SELECT * FROM study_goals WHERE paper_id = ? ORDER BY sort_order ASC, created_at ASC`,
+    )
+    .all(paperId) as StudyGoalSqlRow[];
   return rows.map(mapRow);
 }
 
@@ -31,23 +39,22 @@ export async function replaceStudyGoalsForPaper(
   goals: Array<{ title: string; description?: string | null }>,
 ): Promise<StudyGoalDto[]> {
   const db = getDb();
-  await db.delete(studyGoals).where(eq(studyGoals.paperId, paperId));
+  db.prepare("DELETE FROM study_goals WHERE paper_id = ?").run(paperId);
 
   if (goals.length === 0) {
     return [];
   }
 
-  const now = new Date();
-  await db.insert(studyGoals).values(
-    goals.map((goal, index) => ({
-      paperId,
-      title: goal.title,
-      description: goal.description ?? null,
-      completed: false,
-      sortOrder: index,
-      updatedAt: now,
-    })),
+  const insert = db.prepare(
+    `INSERT INTO study_goals (id, paper_id, title, description, completed, sort_order)
+     VALUES (?, ?, ?, ?, 0, ?)`,
   );
+  const run = db.transaction((items: typeof goals) => {
+    items.forEach((goal, index) => {
+      insert.run(randomUUID(), paperId, goal.title, goal.description ?? null, index);
+    });
+  });
+  run(goals);
 
   return listStudyGoalsForPaper(paperId);
 }
@@ -57,16 +64,20 @@ export async function setStudyGoalCompleted(
   completed: boolean,
 ): Promise<StudyGoalDto | null> {
   const db = getDb();
-  const [row] = await db
-    .update(studyGoals)
-    .set({ completed, updatedAt: new Date() })
-    .where(eq(studyGoals.id, goalId))
-    .returning();
-  return row ? mapRow(row) : null;
+  db.prepare(
+    `UPDATE study_goals SET completed = ?, updated_at = datetime('now') WHERE id = ?`,
+  ).run(completed ? 1 : 0, goalId);
+  return getStudyGoalById(goalId);
 }
 
 export async function getStudyGoalById(goalId: string): Promise<StudyGoalDto | null> {
   const db = getDb();
-  const [row] = await db.select().from(studyGoals).where(eq(studyGoals.id, goalId)).limit(1);
+  const row = db.prepare("SELECT * FROM study_goals WHERE id = ?").get(goalId) as
+    | StudyGoalSqlRow
+    | undefined;
   return row ? mapRow(row) : null;
+}
+
+export function clearStudyGoalsTable(): void {
+  getDb().prepare("DELETE FROM study_goals").run();
 }

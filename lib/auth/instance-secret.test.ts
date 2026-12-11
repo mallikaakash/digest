@@ -1,11 +1,8 @@
-import fs from "node:fs/promises";
-import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/v1/papers/route";
-import { closeDb, getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
-import { paperPdfPath } from "@/lib/storage/papers";
+import { closeDb } from "@/db";
+import { cleanupPaperArtifacts } from "@/lib/test/seed-paper";
 
 const MINIMAL_PDF = Buffer.from(
   "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
@@ -37,10 +34,8 @@ describe("INSTANCE_SECRET guard", () => {
   });
 
   afterAll(async () => {
-    const db = getDb();
     for (const id of createdIds) {
-      await db.delete(papers).where(eq(papers.id, id));
-      await fs.unlink(paperPdfPath(id)).catch(() => undefined);
+      await cleanupPaperArtifacts(id);
     }
     await closeDb();
   });

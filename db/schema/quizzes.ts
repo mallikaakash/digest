@@ -1,15 +1,12 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 import { chunks } from "./chunks";
-import { papers } from "./papers";
 
 export const quizzes = pgTable(
   "quizzes",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    paperId: uuid("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
+    paperId: uuid("paper_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("quizzes_paper_id_idx").on(table.paperId)],

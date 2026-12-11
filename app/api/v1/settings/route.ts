@@ -28,7 +28,11 @@ export async function PATCH(request: Request) {
 
   const patch = parseSettingsPatch(json);
   if (!patch) {
-    return apiError(400, "invalid_body", "PATCH body must include llmProvider, chatModel, and/or chatBaseUrl");
+    return apiError(
+      400,
+      "invalid_body",
+      "PATCH body must include llmProvider, chatModel, chatBaseUrl, embeddingProvider, and/or embeddingModel",
+    );
   }
 
   await patchSettingsRow(patch);

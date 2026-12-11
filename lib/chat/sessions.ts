@@ -1,8 +1,7 @@
-import { eq, inArray } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 
 import { getDb } from "@/db";
-import { chatThreadPapers, chatThreads } from "@/db/schema/chat";
-import { papers } from "@/db/schema/papers";
+import { findPapersByIds } from "@/lib/papers/repository";
 
 export const MULTI_PAPER_MIN = 2;
 export const MULTI_PAPER_MAX = 3;
@@ -26,11 +25,7 @@ export async function createMultiPaperSession(paperIds: string[]): Promise<Creat
     return { ok: false, reason: "too_many_papers" };
   }
 
-  const db = getDb();
-  const rows = await db
-    .select({ id: papers.id, ingestStatus: papers.ingestStatus })
-    .from(papers)
-    .where(inArray(papers.id, unique));
+  const rows = findPapersByIds(unique);
 
   if (rows.length !== unique.length) {
     return { ok: false, reason: "invalid_paper_ids" };
@@ -39,26 +34,39 @@ export async function createMultiPaperSession(paperIds: string[]): Promise<Creat
     return { ok: false, reason: "papers_not_ready" };
   }
 
-  const [thread] = await db.insert(chatThreads).values({}).returning();
-  await db.insert(chatThreadPapers).values(
-    unique.map((paperId) => ({
-      threadId: thread.id,
-      paperId,
-    })),
+  const db = getDb();
+  const threadId = randomUUID();
+  db.prepare("INSERT INTO chat_threads (id) VALUES (?)").run(threadId);
+  const insertLink = db.prepare(
+    "INSERT INTO chat_thread_papers (thread_id, paper_id) VALUES (?, ?)",
   );
+  const linkPapers = db.transaction((ids: string[]) => {
+    for (const paperId of ids) {
+      insertLink.run(threadId, paperId);
+    }
+  });
+  linkPapers(unique);
 
-  return { ok: true, sessionId: thread.id, paperIds: unique };
+  return { ok: true, sessionId: threadId, paperIds: unique };
 }
 
 export async function getSessionPaperIds(sessionId: string): Promise<string[] | null> {
   const db = getDb();
-  const [thread] = await db.select().from(chatThreads).where(eq(chatThreads.id, sessionId)).limit(1);
+  const thread = db
+    .prepare("SELECT id FROM chat_threads WHERE id = ?")
+    .get(sessionId) as { id: string } | undefined;
   if (!thread) {
     return null;
   }
-  const rows = await db
-    .select({ paperId: chatThreadPapers.paperId })
-    .from(chatThreadPapers)
-    .where(eq(chatThreadPapers.threadId, sessionId));
-  return rows.map((row) => row.paperId);
+  const rows = db
+    .prepare("SELECT paper_id FROM chat_thread_papers WHERE thread_id = ?")
+    .all(sessionId) as Array<{ paper_id: string }>;
+  return rows.map((row) => row.paper_id);
+}
+
+export function clearChatTables(): void {
+  const db = getDb();
+  db.prepare("DELETE FROM messages").run();
+  db.prepare("DELETE FROM chat_thread_papers").run();
+  db.prepare("DELETE FROM chat_threads").run();
 }

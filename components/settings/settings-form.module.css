@@ -4,6 +4,20 @@
   max-width: 32rem;
 }
 
+.fieldset {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  margin: 0;
+  padding: 1rem 1rem 0.25rem;
+}
+
+.fieldset legend {
+  padding: 0 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
 .field {
   display: grid;
   gap: 0.4rem;

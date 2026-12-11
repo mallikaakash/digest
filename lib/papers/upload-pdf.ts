@@ -1,9 +1,6 @@
 import fs from "node:fs/promises";
 
-import { eq } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
+import { deletePaperById, insertPaper, updatePaper } from "@/lib/papers/repository";
 import {
   ensurePaperStorageDir,
   paperPdfPath,
@@ -96,15 +93,11 @@ export async function importPaperFromUpload(
     };
   }
 
-  const db = getDb();
-  const [inserted] = await db
-    .insert(papers)
-    .values({
-      source: "upload",
-      title,
-      ingestStatus: "pending",
-    })
-    .returning({ id: papers.id, source: papers.source, filePath: papers.filePath });
+  const inserted = insertPaper({
+    source: "upload",
+    title,
+    ingestStatus: "pending",
+  });
 
   await ensurePaperStorageDir();
   const absolutePath = paperPdfPath(inserted.id);
@@ -113,7 +106,7 @@ export async function importPaperFromUpload(
   try {
     await fs.writeFile(absolutePath, bytes);
   } catch {
-    await db.delete(papers).where(eq(papers.id, inserted.id));
+    deletePaperById(inserted.id);
     return {
       httpStatus: 500,
       code: "storage_failed",
@@ -121,10 +114,7 @@ export async function importPaperFromUpload(
     };
   }
 
-  await db
-    .update(papers)
-    .set({ filePath: relativePath, updatedAt: new Date() })
-    .where(eq(papers.id, inserted.id));
+  updatePaper(inserted.id, { filePath: relativePath });
 
   return { paperId: inserted.id };
 }

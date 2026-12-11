@@ -4,17 +4,16 @@
 # Runs in order (any step failing aborts with non-zero exit):
 #   1. TypeScript — `pnpm exec tsc --noEmit` (fails on type errors; see lib/verify/tsc-gate.test.ts)
 #   2. Production build — `pnpm build` when present in package.json
-#   3. Docker Compose config — when docker-compose.yml exists and Docker daemon is reachable
-#   4. DB integration — migrate, pgvector assert, Next health (scripts/db-integration.sh)
-#   5. Unit/integration tests — `pnpm test` (Vitest; needs Postgres)
-#   6. Playwright smoke — e2e/*.spec.ts on PLAYWRIGHT_PORT (default 3002 in this script)
+#   3. DB integration — Next health against SQLite (scripts/db-integration.sh)
+#   4. Unit/integration tests — `pnpm test` (Vitest; SQLite via DIGEST_DATA_DIR)
+#   5. Playwright smoke — e2e/*.spec.ts on PLAYWRIGHT_PORT (default 3002 in this script)
 #
 # Environment:
-#   DATABASE_URL — Postgres connection (default postgresql://digest:digest@localhost:5432/digest)
+#   DIGEST_DATA_DIR — SQLite data directory (Vitest uses a temp dir automatically)
 #   PLAYWRIGHT_PORT — dev server port for e2e (default 3002)
-#   VERIFY_SKIP_PLAYWRIGHT=1 — skip step 6 (steps 1–5 still run)
+#   VERIFY_SKIP_PLAYWRIGHT=1 — skip step 5 (steps 1–4 still run)
 #
-# Prerequisites: pnpm, Docker Desktop (or engine) running for steps 3–6.
+# Prerequisites: pnpm only (no Docker).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -39,28 +38,8 @@ if grep -q '"build"' package.json; then
   echo "verify: build ok"
 fi
 
-if [[ ! -f docker-compose.yml ]]; then
-  echo "verify: all checks passed"
-  exit 0
-fi
-
-if ! command -v docker >/dev/null 2>&1; then
-  echo "verify: docker CLI required for integration tests (install Docker)" >&2
-  exit 1
-fi
-
-if ! docker info >/dev/null 2>&1; then
-  echo "verify: Docker daemon not running — start Docker Desktop, then re-run ./scripts/verify.sh" >&2
-  exit 1
-fi
-
-docker compose config >/dev/null
-echo "verify: docker compose config ok"
-
 "$ROOT/scripts/db-integration.sh"
 echo "verify: db integration ok"
-
-export DATABASE_URL="${DATABASE_URL:-postgresql://digest:digest@localhost:5432/digest}"
 
 if grep -q '"test"' package.json; then
   pnpm test

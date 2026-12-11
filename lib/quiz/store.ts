@@ -1,76 +1,104 @@
-import { asc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 
 import { getDb } from "@/db";
-import { quizAttempts, quizQuestions, quizzes } from "@/db/schema/quizzes";
 
-import type { QuizQuestionPublic, QuizSubmitAnswer, QuizSubmitResponse } from "./types";
+import type {
+  QuizQuestionInput,
+  QuizQuestionPublic,
+  QuizSubmitAnswer,
+  QuizSubmitResponse,
+} from "./types";
 
-export type QuizQuestionInput = {
+type QuizQuestionSqlRow = {
+  id: string;
+  quiz_id: string;
   prompt: string;
-  choices: string[];
-  correctIndex: number;
+  choices: string;
+  correct_index: number;
   explanation: string;
-  chunkId?: string | null;
+  chunk_id: string | null;
+  sort_order: number;
 };
+
+export type { QuizQuestionInput } from "./types";
 
 export async function replaceQuizForPaper(
   paperId: string,
   questions: QuizQuestionInput[],
 ): Promise<{ quizId: string; questions: QuizQuestionPublic[] }> {
   const db = getDb();
-  const existing = await db.select({ id: quizzes.id }).from(quizzes).where(eq(quizzes.paperId, paperId));
+  const existing = db
+    .prepare("SELECT id FROM quizzes WHERE paper_id = ?")
+    .all(paperId) as Array<{ id: string }>;
   for (const row of existing) {
-    await db.delete(quizzes).where(eq(quizzes.id, row.id));
+    db.prepare("DELETE FROM quizzes WHERE id = ?").run(row.id);
   }
 
-  const [quiz] = await db.insert(quizzes).values({ paperId }).returning();
+  const quizId = randomUUID();
+  db.prepare("INSERT INTO quizzes (id, paper_id) VALUES (?, ?)").run(quizId, paperId);
 
-  await db.insert(quizQuestions).values(
-    questions.map((question, index) => ({
-      quizId: quiz.id,
-      prompt: question.prompt,
-      choices: question.choices,
-      correctIndex: question.correctIndex,
-      explanation: question.explanation,
-      chunkId: question.chunkId ?? null,
-      sortOrder: index,
-    })),
+  const insertQuestion = db.prepare(
+    `INSERT INTO quiz_questions
+      (id, quiz_id, prompt, choices, correct_index, explanation, chunk_id, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
+  const run = db.transaction((items: QuizQuestionInput[]) => {
+    items.forEach((question, index) => {
+      insertQuestion.run(
+        randomUUID(),
+        quizId,
+        question.prompt,
+        JSON.stringify(question.choices),
+        question.correctIndex,
+        question.explanation,
+        question.chunkId ?? null,
+        index,
+      );
+    });
+  });
+  run(questions);
 
-  const rows = await db
-    .select({
-      id: quizQuestions.id,
-      prompt: quizQuestions.prompt,
-      choices: quizQuestions.choices,
-    })
-    .from(quizQuestions)
-    .where(eq(quizQuestions.quizId, quiz.id))
-    .orderBy(asc(quizQuestions.sortOrder));
+  const rows = db
+    .prepare(
+      `SELECT id, prompt, choices FROM quiz_questions WHERE quiz_id = ? ORDER BY sort_order ASC`,
+    )
+    .all(quizId) as Array<{ id: string; prompt: string; choices: string }>;
 
   return {
-    quizId: quiz.id,
+    quizId,
     questions: rows.map((row) => ({
       id: row.id,
       prompt: row.prompt,
-      choices: row.choices,
+      choices: JSON.parse(row.choices) as string[],
     })),
   };
 }
 
 export async function getQuizWithQuestions(quizId: string) {
   const db = getDb();
-  const [quiz] = await db.select().from(quizzes).where(eq(quizzes.id, quizId)).limit(1);
+  const quiz = db.prepare("SELECT * FROM quizzes WHERE id = ?").get(quizId) as
+    | { id: string; paper_id: string }
+    | undefined;
   if (!quiz) {
     return null;
   }
 
-  const questions = await db
-    .select()
-    .from(quizQuestions)
-    .where(eq(quizQuestions.quizId, quizId))
-    .orderBy(asc(quizQuestions.sortOrder));
+  const questions = db
+    .prepare("SELECT * FROM quiz_questions WHERE quiz_id = ? ORDER BY sort_order ASC")
+    .all(quizId) as QuizQuestionSqlRow[];
 
-  return { quiz, questions };
+  return {
+    quiz: { id: quiz.id, paperId: quiz.paper_id },
+    questions: questions.map((row) => ({
+      id: row.id,
+      prompt: row.prompt,
+      choices: JSON.parse(row.choices) as string[],
+      correctIndex: row.correct_index,
+      explanation: row.explanation,
+      chunkId: row.chunk_id,
+      sortOrder: row.sort_order,
+    })),
+  };
 }
 
 export async function submitQuiz(
@@ -105,20 +133,22 @@ export async function submitQuiz(
   }
 
   const db = getDb();
-  const [attempt] = await db
-    .insert(quizAttempts)
-    .values({
-      quizId,
-      answers,
-      score,
-      total: payload.questions.length,
-    })
-    .returning();
+  const attemptId = randomUUID();
+  db.prepare(
+    `INSERT INTO quiz_attempts (id, quiz_id, answers, score, total) VALUES (?, ?, ?, ?, ?)`,
+  ).run(attemptId, quizId, JSON.stringify(answers), score, payload.questions.length);
 
   return {
-    attemptId: attempt.id,
+    attemptId,
     score,
     total: payload.questions.length,
     results,
   };
+}
+
+export function clearQuizzesTables(): void {
+  const db = getDb();
+  db.prepare("DELETE FROM quiz_attempts").run();
+  db.prepare("DELETE FROM quiz_questions").run();
+  db.prepare("DELETE FROM quizzes").run();
 }

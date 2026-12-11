@@ -2,8 +2,6 @@ import { index, jsonb, pgTable, text, timestamp, uuid, primaryKey } from "drizzl
 
 import type { ChatCitation } from "@/lib/chat/types";
 
-import { papers } from "./papers";
-
 export const chatThreads = pgTable("chat_threads", {
   id: uuid("id").primaryKey().defaultRandom(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -15,9 +13,7 @@ export const chatThreadPapers = pgTable(
     threadId: uuid("thread_id")
       .notNull()
       .references(() => chatThreads.id, { onDelete: "cascade" }),
-    paperId: uuid("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
+    paperId: uuid("paper_id").notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.threadId, table.paperId] }),

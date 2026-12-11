@@ -1,8 +1,5 @@
-import { eq } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
 import { retrieveChunksForPaper } from "@/lib/chat/retrieve-chunks";
+import { findPaperById } from "@/lib/papers/repository";
 import type { ChatAssistantMessage, ChatCitation } from "@/lib/chat/types";
 import { verbatimQuoteFromChunk } from "@/lib/chat/quotes";
 import { completeChatJson, type ChatMessage } from "@/lib/llm/complete-chat";
@@ -23,8 +20,7 @@ export async function runSinglePaperChat(
     return { ok: false, reason: "invalid_message" };
   }
 
-  const db = getDb();
-  const [paper] = await db.select().from(papers).where(eq(papers.id, paperId)).limit(1);
+  const paper = findPaperById(paperId);
   if (!paper) {
     return { ok: false, reason: "paper_not_found" };
   }

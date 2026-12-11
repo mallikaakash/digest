@@ -29,6 +29,12 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "e2e",
-    "test/fixtures/tsc-fail"
+    "test/fixtures/tsc-fail",
+    "db/schema/chat.ts",
+    "db/schema/chunks.ts",
+    "db/schema/index.ts",
+    "db/schema/papers.ts",
+    "db/schema/quizzes.ts",
+    "db/schema/study-goals.ts"
   ]
 }

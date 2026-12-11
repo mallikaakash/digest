@@ -1,51 +1,23 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as createSession } from "@/app/api/v1/chat/sessions/route";
 import { POST as postMessage } from "@/app/api/v1/chat/sessions/[id]/messages/route";
-import { POST as ingestPost } from "@/app/api/v1/papers/[id]/ingest/route";
-import { closeDb, getDb } from "@/db";
-import { chunks } from "@/db/schema/chunks";
-import { papers } from "@/db/schema/papers";
-import { settings } from "@/db/schema/settings";
-import { chatThreads } from "@/db/schema/chat";
+import { closeDb } from "@/db";
+import { clearChatTables } from "@/lib/chat/sessions";
+import { clearSettingsTable } from "@/lib/settings/store";
+import { listChunksForPaper } from "@/lib/chunks/repository";
 import { patchSettingsRow } from "@/lib/settings/store";
-import { paperPdfPath, paperPdfRelativePath } from "@/lib/storage/papers";
+import { cleanupPaperArtifacts, seedReadyPaperFromFixture } from "@/lib/test/seed-paper";
 
 const FIXTURE_PDF = path.join(process.cwd(), "test/fixtures/minimal-text.pdf");
-
-async function seedReadyPaper(title: string): Promise<string> {
-  const db = getDb();
-  const [paper] = await db
-    .insert(papers)
-    .values({
-      source: "upload",
-      title,
-      ingestStatus: "pending",
-    })
-    .returning();
-  await fs.copyFile(FIXTURE_PDF, paperPdfPath(paper.id));
-  await db
-    .update(papers)
-    .set({ filePath: paperPdfRelativePath(paper.id) })
-    .where(eq(papers.id, paper.id));
-
-  await ingestPost(new Request("http://localhost"), {
-    params: Promise.resolve({ id: paper.id }),
-  });
-
-  return paper.id;
-}
 
 describe("multi-paper chat sessions", () => {
   const createdIds: string[] = [];
 
   beforeEach(async () => {
-    const db = getDb();
-    await db.delete(chatThreads);
-    await db.delete(settings);
+    clearChatTables();
+    clearSettingsTable();
     process.env.OPENAI_API_KEY = "test-multi-chat-key";
     await patchSettingsRow({
       llmProvider: "openai_compatible",
@@ -54,19 +26,17 @@ describe("multi-paper chat sessions", () => {
   });
 
   afterAll(async () => {
-    const db = getDb();
     for (const id of createdIds) {
-      await db.delete(papers).where(eq(papers.id, id));
-      await fs.unlink(paperPdfPath(id)).catch(() => undefined);
+      await cleanupPaperArtifacts(id);
     }
     await closeDb();
   });
 
   it("creates session with 2 papers, rejects 4, and cites both paperIds", async () => {
-    const paperA = await seedReadyPaper("Multi chat paper A");
-    const paperB = await seedReadyPaper("Multi chat paper B");
-    const paperC = await seedReadyPaper("Multi chat paper C");
-    const paperD = await seedReadyPaper("Multi chat paper D");
+    const paperA = await seedReadyPaperFromFixture("Multi chat paper A", FIXTURE_PDF);
+    const paperB = await seedReadyPaperFromFixture("Multi chat paper B", FIXTURE_PDF);
+    const paperC = await seedReadyPaperFromFixture("Multi chat paper C", FIXTURE_PDF);
+    const paperD = await seedReadyPaperFromFixture("Multi chat paper D", FIXTURE_PDF);
     createdIds.push(paperA, paperB, paperC, paperD);
 
     const fourPaperAttempt = await createSession(
@@ -91,11 +61,10 @@ describe("multi-paper chat sessions", () => {
     const session = (await createResponse.json()) as { sessionId: string };
     expect(session.sessionId).toBeTruthy();
 
-    const db = getDb();
-    const chunkA = await db.select().from(chunks).where(eq(chunks.paperId, paperA)).limit(1);
-    const chunkB = await db.select().from(chunks).where(eq(chunks.paperId, paperB)).limit(1);
-    expect(chunkA[0]).toBeDefined();
-    expect(chunkB[0]).toBeDefined();
+    const chunkA = listChunksForPaper(paperA, 1)[0];
+    const chunkB = listChunksForPaper(paperB, 1)[0];
+    expect(chunkA).toBeDefined();
+    expect(chunkB).toBeDefined();
 
     vi.stubGlobal(
       "fetch",
@@ -107,7 +76,7 @@ describe("multi-paper chat sessions", () => {
                 message: {
                   content: JSON.stringify({
                     content: "Paper A and paper B differ on the fixture details.",
-                    citedChunkIds: [chunkA[0]!.id, chunkB[0]!.id],
+                    citedChunkIds: [chunkA!.id, chunkB!.id],
                   }),
                 },
               },

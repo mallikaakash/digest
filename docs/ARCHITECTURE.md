@@ -1,6 +1,6 @@
 # Architecture
 
-**Status:** locked  
+**Status:** locked (revised 2025-12-11)  
 **PRD:** docs/PRD.md
 
 ## Stack (pinned)
@@ -12,45 +12,47 @@
 | Language | TypeScript 5.x strict | No `any` without documented exception |
 | Package manager | pnpm 9+ | Workspace root |
 | Styling | Tailwind CSS 4.x + shadcn/ui | Per DESIGN.md |
-| Database | PostgreSQL 16 + **pgvector** | Single DB for relational + vectors |
-| ORM | Drizzle ORM | Migrations in repo |
+| **Database** | **SQLite 3** (single file under `DIGEST_DATA_DIR`) | Relational metadata + settings |
+| **Vectors** | **sqlite-vec** (preferred) | Chunk embeddings + ANN in same DB file; LanceDB acceptable fallback per story |
+| **SQL access** | Migrations in repo | Thin repositories or Drizzle-on-SQLite; **no Postgres / pgvector** in target state |
 | PDF render | pdf.js (client) | Viewer only |
-| PDF text extract | server library TBD per story (e.g. `pdfjs-dist` legacy build or `unpdf`) | Must preserve page numbers for cites |
-| Embeddings | Provider-configurable; default OpenAI-compatible `text-embedding-3-small` or Ollama embedding model | Stored in `chunks.embedding` |
-| LLM | OpenAI-compatible chat + Ollama `/api/chat` | BYOK via env or settings table |
+| PDF text extract | `unpdf` / pdfjs server | Page numbers required for cites |
+| **Embeddings** | Ollama embedding API or OpenAI-compatible `/embeddings` | Configured alongside chat in settings |
+| **LLM** | Ollama `/api/chat` (default) + OpenAI-compatible `/chat/completions` | JSON response with `content` + `citedChunkIds` |
 | Auth | **None (v1)** | Optional `INSTANCE_SECRET` on mutating routes |
-| Hosting target | **Self-hosted Docker Compose** | `localhost` dev + same compose for homelab |
+| Hosting target | **Local Node process** | `pnpm dev` / `pnpm start`; optional homelab with same layout |
 | Billing | None | — |
+
+### Local layout
+
+```text
+{DIGEST_DATA_DIR}/          # default ./data (gitignored)
+  digest.db                 # SQLite + sqlite-vec
+  papers/                   # PDF bytes (may symlink storage/papers during migration)
+  secrets.json              # optional BYOK; mode 600; never committed
+```
 
 ## Tenancy and auth
 
 - **Tenancy model:** Single-tenant per deployment. One logical “reader”; all rows belong to the instance.  
-- **Session / token strategy:** If `INSTANCE_SECRET` is unset, local trust (dev loopback). If set, require `Authorization: Bearer <secret>` or HttpOnly cookie set via one-time setup form for write routes and LLM config.  
+- **Session / token strategy:** If `INSTANCE_SECRET` is unset, local trust (dev loopback). If set, require `Authorization: Bearer <secret>` on mutating routes and LLM settings changes.  
 - **RBAC roles:** Not in v1.  
 
 ## Data model (core)
 
+Unchanged from product view:
+
 ```text
-Paper 1--* Chunk
+Paper 1--* Chunk (with embedding vector)
 Paper 1--* StudyGoal
 Paper 1--* Quiz 1--* QuizQuestion
 Quiz 1--* QuizAttempt
 ChatThread *--* Paper (junction, max 3 for multi)
 ChatThread 1--* Message
-Settings (singleton row or key-value)
+Settings (singleton)
 ```
 
-### Tables (names only)
-
-- `papers`  
-- `chunks` (with `vector` column pgvector)  
-- `chat_threads`  
-- `chat_thread_papers`  
-- `messages`  
-- `study_goals`  
-- `quizzes`, `quiz_questions`, `quiz_attempts`  
-- `settings`  
-- `drizzle_migrations` (tooling)  
+Physical storage: normalized tables in SQLite; vectors in sqlite-vec virtual table or blob column per implementation story.
 
 ### Citation contract (API + UI)
 
@@ -80,16 +82,16 @@ UI maps `chunkId` → PDF highlight or sidebar quote. Multi-paper chats add `pap
 - **Idempotency:** arXiv import by idempotent `arxivId` — second POST returns existing paper if already ingested  
 - **Long jobs:** Ingest and embed may be async; paper has `ingestStatus`: `pending` | `processing` | `ready` | `failed`  
 
-### Core endpoints (names only; per-story detail in prd.json)
+### Core endpoints (unchanged)
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/api/v1/health` | DB + vector extension check |
+| GET | `/api/v1/health` | SQLite reachable + vector extension loaded |
 | GET/POST | `/api/v1/papers` | List / create (arxiv body or upload) |
 | GET/DELETE | `/api/v1/papers/:id` | Detail / remove |
 | POST | `/api/v1/papers/:id/ingest` | Re-run ingest |
 | GET | `/api/v1/papers/:id/file` | PDF bytes |
-| POST | `/api/v1/papers/:id/chat` | Stream or JSON chat single-paper |
+| POST | `/api/v1/papers/:id/chat` | JSON chat single-paper |
 | POST | `/api/v1/chat/sessions` | Multi-paper session |
 | POST | `/api/v1/chat/sessions/:id/messages` | Multi-paper message |
 | POST | `/api/v1/papers/:id/goals/generate` | Study goals |
@@ -98,15 +100,29 @@ UI maps `chunkId` → PDF highlight or sidebar quote. Multi-paper chats add `pap
 | POST | `/api/v1/quizzes/:id/submit` | Grade attempt |
 | GET | `/api/v1/search` | `q` semantic + keyword over library |
 | GET/PATCH | `/api/v1/settings` | LLM + embedding config |
+| POST | `/api/v1/settings/test` | Reachability for chat provider; extend to embedding probe |
+
+## LLM configuration (target UX)
+
+1. On load, server probes `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434`). If up, pre-select Ollama and suggest installed models.  
+2. Settings stores: `llmProvider`, `chatModel`, `chatBaseUrl`, **`embeddingModel`**, **`embeddingProvider`** (may mirror chat provider).  
+3. **Test connection** validates chat endpoint; **embedding test** runs a single-token embed when story US-025 ships.  
+4. BYOK: `OPENAI_API_KEY` in env **or** `data/secrets.json` (implementation story); never returned from GET settings.  
+
+Implementation today (pre-migration): Postgres settings row + env-only keys; migration stories retarget storage without changing GET/PATCH JSON shape where possible.
 
 ## Ingest pipeline
 
 ```text
-PDF bytes → text extraction (per page) → section heuristic → chunk (target ~800 tokens)
-→ embed batch → insert chunks → paper.ingestStatus = ready
+PDF bytes → text extraction (per page) → section heuristic → chunk (~800 tokens)
+→ embed batch (Ollama or OpenAI-compatible) → insert chunks + vectors → paper.ingestStatus = ready
 ```
 
-arXiv path: resolve PDF URL → download to `storage/papers/{id}.pdf` → same pipeline.
+arXiv path: resolve PDF URL → download to data `papers/{id}.pdf` → same pipeline.
+
+## Retrieval
+
+Hybrid **keyword** (SQL `LIKE` / FTS if added) + **vector** (sqlite-vec distance) scoped by `paperId` or library-wide for search. Same ranking intent as current pgvector + ILIKE merge.
 
 ## Security checklist
 
@@ -114,19 +130,32 @@ arXiv path: resolve PDF URL → download to `storage/papers/{id}.pdf` → same p
 - [ ] Validate `INSTANCE_SECRET` on mutating routes when env set  
 - [ ] Sanitize uploaded PDFs (size, MIME); store outside web root  
 - [ ] Rate-limit chat endpoints lightly (per-IP) to prevent accidental loops  
-- [ ] Never log API keys; keys from env preferred over DB  
+- [ ] Never log API keys; prefer data-dir secrets file with restricted permissions  
 - [ ] Webhook signature verification — N/A v1  
 
 ## Deployment
 
-`docker-compose.yml`:
+**Target:** no Compose file required.
 
-- Service `db`: postgres:16 image with pgvector  
-- Service `app`: Next.js production or dev mount  
-- Volume for `storage/papers` and DB data  
+```bash
+pnpm install
+cp .env.example .env   # optional: INSTANCE_SECRET, DIGEST_DATA_DIR
+pnpm dev               # http://localhost:3000
+```
 
-Env: `DATABASE_URL`, `INSTANCE_SECRET` (optional), `OPENAI_API_KEY` (optional), `OLLAMA_BASE_URL` (optional).
+Env:
+
+| Variable | Purpose |
+|----------|---------|
+| `DIGEST_DATA_DIR` | SQLite + PDFs (default `./data`) |
+| `INSTANCE_SECRET` | Optional write auth |
+| `OPENAI_API_KEY` | Optional BYOK |
+| `OLLAMA_BASE_URL` | Default Ollama host |
+
+## Migration note (Postgres → SQLite)
+
+Legacy `drizzle/` SQL and excluded `db/schema/*` Postgres definitions may remain for history; agents should not extend Postgres-specific features.
 
 ## Out of scope for architecture doc
 
-Per-feature UI components and exact embedding dimensions are chosen in implementation stories.
+Exact embedding dimensions, FTS vs LIKE, and Drizzle-vs-raw-SQL choice are left to implementation stories.

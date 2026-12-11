@@ -20,8 +20,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       ...process.env,
-      DATABASE_URL:
-        process.env.DATABASE_URL ?? "postgresql://digest:digest@localhost:5432/digest",
+      DIGEST_DATA_DIR: process.env.DIGEST_DATA_DIR ?? "./data-e2e",
       EMBEDDING_PROVIDER: process.env.EMBEDDING_PROVIDER ?? "deterministic",
       // E2E uploads/ingest hit the dev server; keep mutating routes open unless explicitly testing auth.
       INSTANCE_SECRET: process.env.E2E_INSTANCE_SECRET ?? "",

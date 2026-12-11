@@ -1,42 +1,15 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/v1/papers/[id]/chat/route";
-import { POST as ingestPost } from "@/app/api/v1/papers/[id]/ingest/route";
-import { closeDb, getDb } from "@/db";
-import { chunks } from "@/db/schema/chunks";
-import { papers } from "@/db/schema/papers";
-import { settings } from "@/db/schema/settings";
+import { closeDb } from "@/db";
+import { clearSettingsTable } from "@/lib/settings/store";
+import { listChunksForPaper } from "@/lib/chunks/repository";
 import { patchSettingsRow } from "@/lib/settings/store";
-import { paperPdfPath, paperPdfRelativePath } from "@/lib/storage/papers";
+import { cleanupPaperArtifacts, seedReadyPaperFromFixture } from "@/lib/test/seed-paper";
 
 const FIXTURE_PDF = path.join(process.cwd(), "test/fixtures/minimal-text.pdf");
 const FIXTURE_PHRASE = "Digest ingest fixture text";
-
-async function seedReadyPaper(): Promise<string> {
-  const db = getDb();
-  const [paper] = await db
-    .insert(papers)
-    .values({
-      source: "upload",
-      title: "Chat API test paper",
-      ingestStatus: "pending",
-    })
-    .returning();
-  await fs.copyFile(FIXTURE_PDF, paperPdfPath(paper.id));
-  await db
-    .update(papers)
-    .set({ filePath: paperPdfRelativePath(paper.id) })
-    .where(eq(papers.id, paper.id));
-
-  await ingestPost(new Request("http://localhost"), {
-    params: Promise.resolve({ id: paper.id }),
-  });
-
-  return paper.id;
-}
 
 describe("POST /api/v1/papers/:id/chat", () => {
   const createdIds: string[] = [];
@@ -44,8 +17,7 @@ describe("POST /api/v1/papers/:id/chat", () => {
   const previousChatModel = process.env.OPENAI_CHAT_MODEL;
 
   beforeEach(async () => {
-    const db = getDb();
-    await db.delete(settings);
+    clearSettingsTable();
     process.env.OPENAI_API_KEY = "test-chat-key";
     process.env.OPENAI_CHAT_MODEL = "gpt-4o-mini";
     await patchSettingsRow({
@@ -56,10 +28,8 @@ describe("POST /api/v1/papers/:id/chat", () => {
   });
 
   afterAll(async () => {
-    const db = getDb();
     for (const id of createdIds) {
-      await db.delete(papers).where(eq(papers.id, id));
-      await fs.unlink(paperPdfPath(id)).catch(() => undefined);
+      await cleanupPaperArtifacts(id);
     }
     if (previousOpenAiKey === undefined) {
       delete process.env.OPENAI_API_KEY;
@@ -78,7 +48,7 @@ describe("POST /api/v1/papers/:id/chat", () => {
     delete process.env.OPENAI_API_KEY;
     await patchSettingsRow({ chatModel: null });
 
-    const paperId = await seedReadyPaper();
+    const paperId = await seedReadyPaperFromFixture("Chat API test paper", FIXTURE_PDF);
     createdIds.push(paperId);
 
     const response = await POST(
@@ -96,11 +66,10 @@ describe("POST /api/v1/papers/:id/chat", () => {
   });
 
   it("returns assistant message with citations grounded in chunk text", async () => {
-    const paperId = await seedReadyPaper();
+    const paperId = await seedReadyPaperFromFixture("Chat API test paper", FIXTURE_PDF);
     createdIds.push(paperId);
 
-    const db = getDb();
-    const [chunk] = await db.select().from(chunks).where(eq(chunks.paperId, paperId)).limit(1);
+    const chunk = listChunksForPaper(paperId, 1)[0];
     expect(chunk).toBeDefined();
 
     const mockPayload = {

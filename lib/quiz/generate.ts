@@ -1,14 +1,11 @@
-import { eq } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { chunks } from "@/db/schema/chunks";
-import { papers } from "@/db/schema/papers";
+import { findPaperById } from "@/lib/papers/repository";
+import { listChunksForPaper } from "@/lib/chunks/repository";
 import { completeChatJson, type ChatMessage } from "@/lib/llm/complete-chat";
 import { requireChatLlmConfig } from "@/lib/llm/config";
 import { getEffectiveLlmSettings } from "@/lib/settings/effective";
 
-import { replaceQuizForPaper, type QuizQuestionInput } from "./store";
-import type { QuizGenerateResponse } from "./types";
+import { replaceQuizForPaper } from "./store";
+import type { QuizGenerateResponse, QuizQuestionInput } from "./types";
 
 export type GenerateQuizResult =
   | { ok: true; quiz: QuizGenerateResponse }
@@ -96,8 +93,7 @@ export async function generateQuizForPaper(
   paperId: string,
   fetchImpl?: typeof fetch,
 ): Promise<GenerateQuizResult> {
-  const db = getDb();
-  const [paper] = await db.select().from(papers).where(eq(papers.id, paperId)).limit(1);
+  const paper = findPaperById(paperId);
   if (!paper) {
     return { ok: false, reason: "paper_not_found" };
   }
@@ -105,11 +101,10 @@ export async function generateQuizForPaper(
     return { ok: false, reason: "paper_not_ready" };
   }
 
-  const chunkRows = await db
-    .select({ id: chunks.id, content: chunks.content })
-    .from(chunks)
-    .where(eq(chunks.paperId, paperId))
-    .limit(8);
+  const chunkRows = listChunksForPaper(paperId, 8).map((row) => ({
+    id: row.id,
+    content: row.content,
+  }));
 
   if (chunkRows.length === 0) {
     return { ok: false, reason: "no_chunks" };

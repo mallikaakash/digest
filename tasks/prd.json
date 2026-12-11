@@ -1,7 +1,7 @@
 {
   "project": "digest",
   "branchName": "factory/mvp",
-  "description": "Self-hosted Paper Breakdown–class MVP: local library, cited chat, goals, quiz, multi-paper, search. No billing.",
+  "description": "Local-first paper study assistant: SQLite data dir, cited chat, goals, quiz, multi-paper, search. Post-MVP migration US-020+ removes Docker/Postgres. No billing.",
   "execution": {
     "engine": "pstack",
     "storyPlaybookDefault": "feature",
@@ -301,11 +301,140 @@
         "docs/PRD.md demo script paths match README commands"
       ],
       "priority": 19,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-002",
         "US-017"
       ]
+    },
+    {
+      "id": "US-020",
+      "title": "Local data directory + SQLite bootstrap",
+      "description": "DIGEST_DATA_DIR, digest.db creation, SQL migrations, health reports sqlite ok",
+      "acceptanceCriteria": [
+        "DIGEST_DATA_DIR defaults to ./data and is created on first boot",
+        "GET /api/v1/health returns 200 with sqlite status when db file exists",
+        "Unit test opens temp data dir and applies migrations idempotently",
+        "pnpm exec tsc --noEmit exits 0"
+      ],
+      "priority": 20,
+      "passes": true,
+      "dependsOn": [
+        "US-019"
+      ],
+      "kind": "refactor",
+      "playbook": "refactoring",
+      "notes": "Local stack PRD rev 2025-12-11"
+    },
+    {
+      "id": "US-021",
+      "title": "Port papers and chunks storage to SQLite",
+      "description": "Replace Postgres Drizzle for papers/chunks; PDF paths under data dir",
+      "acceptanceCriteria": [
+        "arXiv import and upload integration tests pass against SQLite",
+        "Ingest pipeline writes chunks to SQLite",
+        "Legacy DATABASE_URL path removed or feature-flagged off in app code",
+        "./scripts/verify.sh exits 0"
+      ],
+      "priority": 21,
+      "passes": true,
+      "dependsOn": [
+        "US-020"
+      ],
+      "kind": "refactor",
+      "playbook": "refactoring"
+    },
+    {
+      "id": "US-022",
+      "title": "sqlite-vec hybrid retrieval and library search",
+      "description": "Chunk embeddings in sqlite-vec; replace pgvector cosine queries",
+      "acceptanceCriteria": [
+        "Vector + keyword hybrid retrieval test passes for single-paper chat",
+        "GET /api/v1/search integration test passes on SQLite fixtures",
+        "No pgvector or postgres imports in lib/chat/retrieve-chunks.ts or lib/search",
+        "./scripts/verify.sh exits 0"
+      ],
+      "priority": 22,
+      "passes": true,
+      "dependsOn": [
+        "US-021"
+      ],
+      "kind": "refactor",
+      "playbook": "refactoring"
+    },
+    {
+      "id": "US-023",
+      "title": "Port settings goals quizzes chat threads to SQLite",
+      "description": "All remaining tables and stores on SQLite; single getDb() for app",
+      "acceptanceCriteria": [
+        "Settings GET/PATCH tests pass on SQLite",
+        "Goals, quiz, and multi-paper chat integration tests pass on SQLite",
+        "postgres and drizzle-orm/postgres-js removed from package.json dependencies",
+        "./scripts/verify.sh exits 0"
+      ],
+      "priority": 23,
+      "passes": true,
+      "dependsOn": [
+        "US-022"
+      ],
+      "kind": "refactor",
+      "playbook": "refactoring"
+    },
+    {
+      "id": "US-024",
+      "title": "Remove Docker Postgres and slim verify",
+      "description": "Delete docker-compose, pgvector scripts, db-integration docker flows; verify without Docker",
+      "acceptanceCriteria": [
+        "docker-compose.yml removed from repo",
+        "scripts/verify.sh exits 0 with Docker daemon not required",
+        "README and AGENTS.md contain no required docker compose step",
+        "pnpm exec tsc --noEmit exits 0"
+      ],
+      "priority": 24,
+      "passes": true,
+      "dependsOn": [
+        "US-023"
+      ],
+      "kind": "refactor",
+      "playbook": "refactoring"
+    },
+    {
+      "id": "US-025",
+      "title": "Easy LLM setup: Ollama embeddings + settings UX",
+      "description": "Embedding provider in settings; Ollama embed API; test covers chat and embeddings; auto-detect Ollama",
+      "acceptanceCriteria": [
+        "PATCH /api/v1/settings accepts embeddingModel and embedding provider fields",
+        "Ingest uses Ollama embeddings when configured without OPENAI_API_KEY",
+        "POST /api/v1/settings/test reports chat and embedding probe status",
+        "Settings UI shows one flow for Ollama vs OpenAI-compatible with Test button",
+        "./scripts/verify.sh exits 0"
+      ],
+      "priority": 25,
+      "passes": true,
+      "dependsOn": [
+        "US-023"
+      ],
+      "kind": "feature",
+      "playbook": "feature"
+    },
+    {
+      "id": "US-026",
+      "title": "README demo script without Docker",
+      "description": "Document pnpm-only quickstart and revised demo steps 1-8 per PRD",
+      "acceptanceCriteria": [
+        "README quickstart is pnpm install && pnpm dev with DIGEST_DATA_DIR",
+        "README demo steps 1-8 match docs/PRD.md after local stack",
+        "lib/readme/demo-script.test.ts updated and passes",
+        "./scripts/verify.sh exits 0"
+      ],
+      "priority": 26,
+      "passes": true,
+      "dependsOn": [
+        "US-024",
+        "US-025"
+      ],
+      "kind": "feature",
+      "playbook": "feature"
     }
   ],
   "backlog": [

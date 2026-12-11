@@ -1,30 +1,21 @@
 import { NextResponse } from "next/server";
 
-import { checkDatabaseHealth } from "@/lib/db/health";
+import { checkSqliteHealth } from "@/lib/db/sqlite/health";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (!process.env.DATABASE_URL) {
+  const sqliteHealth = checkSqliteHealth();
+  if (!sqliteHealth.ok) {
     return NextResponse.json(
       {
         status: "error",
+        sqlite: "error",
         db: "error",
-        pgvector: false,
-        error: { code: "database_not_configured", message: "DATABASE_URL is not set" },
-      },
-      { status: 503 },
-    );
-  }
-
-  const health = await checkDatabaseHealth();
-  if (!health.ok) {
-    return NextResponse.json(
-      {
-        status: "error",
-        db: "error",
-        pgvector: false,
-        error: { code: "database_unavailable", message: health.error ?? "Database check failed" },
+        error: {
+          code: "sqlite_unavailable",
+          message: sqliteHealth.error ?? "SQLite check failed",
+        },
       },
       { status: 503 },
     );
@@ -32,7 +23,7 @@ export async function GET() {
 
   return NextResponse.json({
     status: "ok",
+    sqlite: "ok",
     db: "ok",
-    pgvector: health.pgvector,
   });
 }

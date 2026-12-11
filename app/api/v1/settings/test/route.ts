@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 
 import { rejectUnauthorizedMutation } from "@/lib/auth/instance-secret";
-import { apiError } from "@/lib/api/errors";
-import { getEffectiveLlmSettings } from "@/lib/settings/effective";
-import { LlmConnectionError, testLlmConnection } from "@/lib/settings/test-connection";
+import { getEffectiveEmbeddingSettings, getEffectiveLlmSettings } from "@/lib/settings/effective";
+import {
+  EmbeddingConnectionError,
+  LlmConnectionError,
+  testEmbeddingConnection,
+  testLlmConnection,
+} from "@/lib/settings/test-connection";
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +17,55 @@ export async function POST(request: Request) {
     return unauthorized;
   }
 
+  const chat: { ok: boolean; detail?: string; error?: string } = { ok: false };
+  const embedding: { ok: boolean; detail?: string; error?: string } = { ok: false };
+
   try {
-    const config = await getEffectiveLlmSettings();
-    const result = await testLlmConnection(config);
-    return NextResponse.json({ ok: true, detail: result.detail });
+    const llmConfig = await getEffectiveLlmSettings();
+    const chatResult = await testLlmConnection(llmConfig);
+    chat.ok = true;
+    chat.detail = chatResult.detail;
   } catch (err) {
     if (err instanceof LlmConnectionError) {
-      return apiError(502, "llm_unreachable", err.message);
+      chat.error = err.message;
+    } else {
+      chat.error = "Chat connection test failed";
     }
-    return apiError(503, "test_failed", "Could not test LLM connection");
   }
+
+  try {
+    const embeddingConfig = await getEffectiveEmbeddingSettings();
+    const embeddingResult = await testEmbeddingConnection(embeddingConfig);
+    embedding.ok = true;
+    embedding.detail = embeddingResult.detail;
+  } catch (err) {
+    if (err instanceof EmbeddingConnectionError) {
+      embedding.error = err.message;
+    } else {
+      embedding.error = "Embedding connection test failed";
+    }
+  }
+
+  const ok = chat.ok && embedding.ok;
+  if (!ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        chat,
+        embedding,
+        error: {
+          code: "settings_test_failed",
+          message: "One or more connection probes failed",
+        },
+      },
+      { status: 502 },
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    chat,
+    embedding,
+    detail: `Chat: ${chat.detail}; Embeddings: ${embedding.detail}`,
+  });
 }

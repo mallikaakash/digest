@@ -1,8 +1,22 @@
 # PRD: digest
 
 **Status:** approved  
-**Last updated:** 2025-12-11  
+**Last updated:** 2025-12-11 (rev. local-first stack)  
 **Owner:** Aakash  
+
+## Revision (2025-12-11)
+
+**Direction:** Treat digest as a **local assistant** on the laptop—not a Docker database appliance.
+
+| Was (MVP v1 shipped) | Now (approved target) |
+|----------------------|------------------------|
+| PostgreSQL 16 + pgvector in Docker | **SQLite** file(s) under a local data directory |
+| Drizzle + Postgres migrations | **SQL migrations** on SQLite (implementation may use Drizzle SQLite or a thin repo layer) |
+| `docker compose up` + `DATABASE_URL` | **`pnpm dev`** only; `DIGEST_DATA_DIR` (default `./data`) |
+| Embeddings mostly OpenAI / deterministic | **Ollama embeddings first-class**; OpenAI-compatible optional (BYOK) |
+| LLM split across `.env` + `/settings` | **One guided setup** at `/settings` (detect Ollama, test chat + embeddings) |
+
+**UI, API shapes (`/api/v1/*`), and citation contract are unchanged.** Postgres/Docker code may remain until migration stories land; new work follows this PRD.
 
 ## Overview
 
@@ -12,22 +26,23 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 
 ### Primary user
 
-**Primary:** Individual researcher or advanced student running software locally (localhost / self-hosted Docker) who wants to deeply understand papers they choose—not a managed feed at web scale.
+**Primary:** Individual researcher or advanced student running digest **on localhost** as a personal study assistant—no containers, no managed DB.
 
-**Secondary (later):** Small lab sharing one instance on a LAN (same single-tenant model; no org product in v1).
+**Secondary (later):** Same binary copied to a home server (still single-tenant; optional `INSTANCE_SECRET`).
 
 ### Solution (one line)
 
-**Self-hosted digest:** add papers from arXiv or PDF, read with a cited AI tutor, structured study goals, quizzes, multi-paper chat, and search over *your* library—BYOK or local Ollama, no billing.
+**Local digest:** add papers from arXiv or PDF, read with a cited AI tutor, goals, quizzes, multi-paper chat, and search over *your* library—**Ollama or BYOK**, all state in a **local data folder**, no billing.
 
 ## Goals
 
 - Ship a credible **local-first** Paper Breakdown–class experience without accounts or payments.
 - Every assistant answer in scope links to **verifiable citations** (chunk + quote + page/section).
-- Support **OpenAI-compatible APIs** (BYOK) and **optional Ollama** on the same machine.
-- **Docker Compose** path: Postgres + pgvector + app in minutes on a laptop or home server.
+- **One-step LLM setup** for the common case: Ollama running locally (chat + embeddings) with test connection in UI.
+- Support **OpenAI-compatible APIs** (BYOK) as an alternative in the same settings flow.
+- **No Docker** in the documented or verify path; app starts with `pnpm install && pnpm dev`.
 - Document arXiv/PDF **license and terms** respect in README and UI copy.
-- Week-1 success: one user completes the [demo script](#mvp-acceptance-demo-script) on `localhost` without cloud accounts (except optional LLM API key).
+- Week-1 success: one user completes the [demo script](#mvp-acceptance-demo-script) on `localhost` without cloud accounts when using Ollama only.
 
 ## Non-goals (v1)
 
@@ -40,6 +55,7 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 - **Multimodal** PDF crop → vision prompts.
 - **CLI / MCP** package (tracked in backlog).
 - **Default outbound telemetry** (opt-in only if ever added).
+- **PostgreSQL / Docker** as required runtime (legacy removal in migration stories).
 
 ## User roles
 
@@ -60,56 +76,63 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 
 ## Core workflows
 
-### 1. Start local stack
+### 1. Start local app
 
 - **Actor:** Reader  
-- **Preconditions:** Docker (or local Postgres), Node 20+, pnpm  
-- **Steps:** Clone repo → `docker compose up` → open app URL → optionally set API keys in env/UI  
-- **Outcome:** Health check passes; empty library loads  
+- **Preconditions:** Node 20+, pnpm  
+- **Steps:** Clone repo → `pnpm install` → optional copy `.env.example` → `pnpm dev` → open app URL → complete **LLM setup** if prompted  
+- **Outcome:** Health check passes; data directory created; empty library loads  
 
-### 2. Add a paper (arXiv)
+### 2. Configure AI (first run)
+
+- **Actor:** Reader  
+- **Preconditions:** App running  
+- **Steps:** Open `/settings` → choose **Ollama** (default if reachable) or **OpenAI-compatible** → pick chat + embedding models → **Test** → Save  
+- **Outcome:** Chat, goals, quiz, ingest embeddings all use the configured provider; secrets for BYOK live in env or local data config (never committed)  
+
+### 3. Add a paper (arXiv)
 
 - **Actor:** Reader  
 - **Preconditions:** Valid arXiv ID; network for metadata/PDF fetch  
 - **Steps:** Enter ID → system fetches metadata and PDF → ingest chunks + embeddings  
 - **Outcome:** Paper appears in library with status `ready`  
 
-### 3. Add a paper (PDF upload)
+### 4. Add a paper (PDF upload)
 
 - **Actor:** Reader  
 - **Preconditions:** PDF file ≤ configured size limit  
 - **Steps:** Upload → title/metadata prompt if missing → ingest  
-- **Outcome:** Paper stored on disk/DB path; searchable like arXiv papers  
+- **Outcome:** Paper stored on disk under data dir; searchable like arXiv papers  
 
-### 4. Study with cited chat (single paper)
+### 5. Study with cited chat (single paper)
 
 - **Actor:** Reader  
-- **Preconditions:** Paper `ready`; LLM configured (BYOK or Ollama)  
+- **Preconditions:** Paper `ready`; LLM configured  
 - **Steps:** Open paper → ask questions in side panel → click citation → viewer scrolls/highlights source  
 - **Outcome:** Messages include `citations[]` referencing stored chunks  
 
-### 5. Study goals
+### 6. Study goals
 
 - **Actor:** Reader  
 - **Preconditions:** Paper `ready`; LLM configured  
 - **Steps:** Generate goals → track checkboxes → optionally ask follow-up in chat  
 - **Outcome:** Persisted goal list per paper with completion state  
 
-### 6. Quiz
+### 7. Quiz
 
 - **Actor:** Reader  
 - **Preconditions:** Paper `ready`; LLM configured  
 - **Steps:** Generate MCQ set → answer → see score + explanations with citations  
 - **Outcome:** Stored attempt or session result for review  
 
-### 7. Multi-paper chat (≤3)
+### 8. Multi-paper chat (≤3)
 
 - **Actor:** Reader  
 - **Preconditions:** ≥2 papers `ready` in library  
 - **Steps:** Create session → select up to 3 papers → chat with color-coded citations per paper  
 - **Outcome:** Answers attribute claims to the correct `paperId`  
 
-### 8. Search local library
+### 9. Search local library
 
 - **Actor:** Reader  
 - **Preconditions:** ≥1 paper indexed  
@@ -124,30 +147,33 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 - **Message** — role, content, citations, `threadId`  
 - **StudyGoal** — title, description, completed, `paperId`  
 - **Quiz** / **QuizQuestion** / **QuizAttempt** — generated MCQs, choices, user answers, explanations  
-- **Settings** — LLM provider URL, model names, encrypted or env-backed API keys (instance-level)  
+- **Settings** — LLM provider, chat + **embedding** model names, base URLs; API keys from env or local secrets file under data dir  
 
 ## Integrations
 
 - **arXiv API** — metadata and PDF download (user-triggered per paper).  
-- **LLM providers** — OpenAI-compatible HTTP; **Ollama** HTTP on localhost.  
+- **LLM providers** — **Ollama** (default local path: chat + embeddings); OpenAI-compatible HTTP (BYOK).  
 - **No** payment, email, or analytics vendors in v1.  
 
 ## MVP acceptance (demo script)
 
-1. `docker compose up` → app serves home at documented port; `scripts/verify.sh` exits 0.  
-2. Import **Attention Is All You Need** via arXiv ID; ingest completes within reasonable time on laptop.  
-3. Open paper PDF; ask “What problem does self-attention solve?”; response includes ≥1 clickable citation matching stored text.  
-4. Generate study goals; mark two complete.  
-5. Generate a 5-question quiz; finish with score shown.  
-6. Add a second paper; open **multi-paper chat**; ask a comparison question; citations distinguish papers.  
-7. Search library for a phrase from paper 1; result opens correct paper.  
-8. Confirm: no login screen, no pricing page, no payment flow.  
+Commands and paths match [README.md](../README.md#mvp-demo-script) (`BASE=http://localhost:3000`). **After migration stories:** step 1 must not require Docker.
+
+1. `pnpm dev` → `GET /` and `GET /api/v1/health` return 200 (health reports local SQLite + vector extension ok); `./scripts/verify.sh` exits 0 without Docker.  
+2. Complete LLM setup (Ollama or BYOK) via `/settings` → Test connection passes (chat and embedding probes).  
+3. `POST /api/v1/papers` with `{"arxivId":"1706.03762"}` → `POST /api/v1/papers/:id/ingest` until `ingestStatus` is `ready`.  
+ 4. Open `/papers/:id` → `POST /api/v1/papers/:id/chat` (or reader UI) for “What problem does self-attention solve?” → ≥1 verifiable citation.  
+ 5. `POST /api/v1/papers/:id/goals/generate` → `PATCH /api/v1/goals/:goalId` (two complete); `POST /api/v1/papers/:id/quiz/generate` → `POST /api/v1/quizzes/:quizId/submit` with score.  
+ 6. Second paper → `POST /api/v1/chat/sessions` → `POST /api/v1/chat/sessions/:sessionId/messages` with distinct `paperId` in citations.  
+ 7. `GET /api/v1/search?q=<phrase>` → open correct paper.  
+8. `/` and `/library` — no login, pricing, or payment (single-tenant, no billing).  
 
 ## Open questions
 
 | Question | Blocking? |
 |----------|-----------|
+| sqlite-vec vs LanceDB for vectors? | **ARCHITECTURE** — default sqlite-vec in single DB file; LanceDB if chunk scale demands it |
+| Store BYOK in `data/secrets.json` vs env-only? | LATER — story US-025 may allow data-dir secrets for one-step UI |
 | Max PDF upload size default (e.g. 32MB vs 64MB)? | LATER |
 | Persist chat forever vs retention cap? | LATER |
-| Ship minimal landing at `/` vs app-only `/library`? | LATER — default: short landing + library link |
 | AGPL vs MIT for repo license? | LATER |

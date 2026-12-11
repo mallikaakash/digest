@@ -1,51 +1,23 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PATCH as patchGoal } from "@/app/api/v1/goals/[id]/route";
 import { POST as generateGoals } from "@/app/api/v1/papers/[id]/goals/generate/route";
-import { POST as ingestPost } from "@/app/api/v1/papers/[id]/ingest/route";
-import { closeDb, getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
-import { settings } from "@/db/schema/settings";
-import { studyGoals } from "@/db/schema/study-goals";
+import { closeDb } from "@/db";
+import { clearSettingsTable } from "@/lib/settings/store";
+import { clearStudyGoalsTable } from "@/lib/study-goals/store";
 import { patchSettingsRow } from "@/lib/settings/store";
 import { getStudyGoalById } from "@/lib/study-goals/store";
-import { paperPdfPath, paperPdfRelativePath } from "@/lib/storage/papers";
+import { cleanupPaperArtifacts, seedReadyPaperFromFixture } from "@/lib/test/seed-paper";
 
 const FIXTURE_PDF = path.join(process.cwd(), "test/fixtures/minimal-text.pdf");
-
-async function seedReadyPaper(): Promise<string> {
-  const db = getDb();
-  const [paper] = await db
-    .insert(papers)
-    .values({
-      source: "upload",
-      title: "Goals integration test",
-      ingestStatus: "pending",
-    })
-    .returning();
-  await fs.copyFile(FIXTURE_PDF, paperPdfPath(paper.id));
-  await db
-    .update(papers)
-    .set({ filePath: paperPdfRelativePath(paper.id) })
-    .where(eq(papers.id, paper.id));
-
-  await ingestPost(new Request("http://localhost"), {
-    params: Promise.resolve({ id: paper.id }),
-  });
-
-  return paper.id;
-}
 
 describe("study goals generate and track", () => {
   const createdIds: string[] = [];
 
   beforeEach(async () => {
-    const db = getDb();
-    await db.delete(studyGoals);
-    await db.delete(settings);
+    clearStudyGoalsTable();
+    clearSettingsTable();
     process.env.OPENAI_API_KEY = "test-goals-key";
     await patchSettingsRow({
       llmProvider: "openai_compatible",
@@ -54,16 +26,14 @@ describe("study goals generate and track", () => {
   });
 
   afterAll(async () => {
-    const db = getDb();
     for (const id of createdIds) {
-      await db.delete(papers).where(eq(papers.id, id));
-      await fs.unlink(paperPdfPath(id)).catch(() => undefined);
+      await cleanupPaperArtifacts(id);
     }
     await closeDb();
   });
 
   it("generates at least 3 goals then persists completed toggle", async () => {
-    const paperId = await seedReadyPaper();
+    const paperId = await seedReadyPaperFromFixture("Goals integration test", FIXTURE_PDF);
     createdIds.push(paperId);
 
     const mockGoals = {

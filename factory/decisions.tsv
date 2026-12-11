@@ -17,3 +17,12 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T10:00:00Z	US-014	complete	chat_threads junction + session messages	userStories.US-014.passes=true
 2025-12-11T10:15:00Z	US-017	complete	dark marketing / without pricing theater	userStories.US-017.passes=true
 2025-12-11T10:25:00Z	US-018	complete	verify.sh docker gate + tsc fixture test	userStories.US-018.passes=true
+2025-12-11T14:05:00Z	US-019	complete	README self-host + demo script aligned to PRD	userStories.US-019.passes=true
+2025-12-11T14:10:00Z	PRD-rev	approved	Local assistant: SQLite+sqlite-vec, remove Docker, Ollama-first LLM UX	docs/PRD.md + ARCHITECTURE.md; US-020–026
+2025-12-11T14:14:00Z	US-020	complete	SQLite digest.db under DIGEST_DATA_DIR; health sqlite ok	userStories.US-020.passes=true
+2025-12-11T14:18:00Z	US-021	complete	papers/chunks SQLite repos; PDFs in data/papers	userStories.US-021.passes=true
+2025-12-11T14:22:00Z	US-022	complete	sqlite-vec vec0 for chunk KNN + library search	userStories.US-022.passes=true
+2025-12-11T14:26:00Z	US-023	complete	app tables + stores on SQLite; single getDb; no postgres deps	userStories.US-023.passes=true
+2025-12-11T14:27:00Z	US-024	complete	docker-compose + pgvector scripts removed; verify/docs pnpm-only	userStories.US-024.passes=true
+2025-12-11T14:43:00Z	US-025	complete	Ollama embed API + settings UX + dual connection test	userStories.US-025.passes=true
+2025-12-11T14:44:00Z	US-026	complete	README demo script synced with PRD local stack	userStories.US-026.passes=true

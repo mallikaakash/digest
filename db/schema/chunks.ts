@@ -1,9 +1,10 @@
 import { index, integer, pgTable, text, timestamp, uuid, vector } from "drizzle-orm/pg-core";
 
+import { CHUNK_EMBEDDING_DIMENSIONS } from "@/lib/chunks/constants";
+
 import { papers } from "./papers";
 
-/** Default embedding width for OpenAI text-embedding-3-small; configurable at ingest time in US-006. */
-export const CHUNK_EMBEDDING_DIMENSIONS = 1536;
+export { CHUNK_EMBEDDING_DIMENSIONS };
 
 export const chunks = pgTable(
   "chunks",

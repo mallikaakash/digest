@@ -1,3 +1,11 @@
+export type QuizQuestionInput = {
+  prompt: string;
+  choices: string[];
+  correctIndex: number;
+  explanation: string;
+  chunkId?: string | null;
+};
+
 export type QuizQuestionPublic = {
   id: string;
   prompt: string;

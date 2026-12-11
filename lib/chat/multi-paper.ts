@@ -1,8 +1,5 @@
-import { inArray } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { messages } from "@/db/schema/chat";
-import { papers } from "@/db/schema/papers";
+import { persistThreadMessages } from "@/lib/chat/persist-messages";
+import { findPapersByIds } from "@/lib/papers/repository";
 import { retrieveChunksForPapers } from "@/lib/chat/retrieve-chunks";
 import type { ChatAssistantMessage, ChatCitation } from "@/lib/chat/types";
 import { verbatimQuoteFromChunk } from "@/lib/chat/quotes";
@@ -30,11 +27,10 @@ export async function runMultiPaperSessionMessage(
     return { ok: false, reason: "session_not_found" };
   }
 
-  const db = getDb();
-  const paperRows = await db
-    .select({ id: papers.id, title: papers.title })
-    .from(papers)
-    .where(inArray(papers.id, paperIds));
+  const paperRows = findPapersByIds(paperIds).map((paper) => ({
+    id: paper.id,
+    title: paper.title,
+  }));
 
   const config = requireChatLlmConfig(await getEffectiveLlmSettings());
   const retrieved = await retrieveChunksForPapers(paperIds, trimmed);
@@ -107,10 +103,7 @@ If unsure, say so briefly and cite the closest chunks you used.`;
     citations,
   };
 
-  await db.insert(messages).values([
-    { threadId: sessionId, role: "user", content: trimmed, citations: [] },
-    { threadId: sessionId, role: "assistant", content: assistantMessage.content, citations },
-  ]);
+  persistThreadMessages(sessionId, trimmed, assistantMessage.content, citations);
 
   return { ok: true, message: assistantMessage };
 }

@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
 import { ReaderWorkspace } from "@/components/reader/reader-workspace";
 import { IngestBadge } from "@/components/library/ingest-badge";
-import { getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
+import { findPaperById } from "@/lib/papers/repository";
 
 import styles from "./reader.module.css";
 
@@ -15,16 +13,7 @@ type PageProps = { params: Promise<{ id: string }> };
 
 export default async function PaperReaderPage({ params }: PageProps) {
   const { id } = await params;
-  const db = getDb();
-  const [paper] = await db
-    .select({
-      id: papers.id,
-      title: papers.title,
-      ingestStatus: papers.ingestStatus,
-    })
-    .from(papers)
-    .where(eq(papers.id, id))
-    .limit(1);
+  const paper = findPaperById(id);
 
   if (!paper) {
     notFound();

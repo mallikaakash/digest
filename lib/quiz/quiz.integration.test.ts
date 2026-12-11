@@ -1,42 +1,14 @@
-import fs from "node:fs/promises";
 import path from "node:path";
-import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as generateQuiz } from "@/app/api/v1/papers/[id]/quiz/generate/route";
 import { POST as submitQuizRoute } from "@/app/api/v1/quizzes/[id]/submit/route";
-import { POST as ingestPost } from "@/app/api/v1/papers/[id]/ingest/route";
-import { closeDb, getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
-import { settings } from "@/db/schema/settings";
-import { quizzes } from "@/db/schema/quizzes";
-import { patchSettingsRow } from "@/lib/settings/store";
-import { paperPdfPath, paperPdfRelativePath } from "@/lib/storage/papers";
+import { closeDb } from "@/db";
+import { clearQuizzesTables } from "@/lib/quiz/store";
+import { clearSettingsTable, patchSettingsRow } from "@/lib/settings/store";
+import { cleanupPaperArtifacts, seedReadyPaperFromFixture } from "@/lib/test/seed-paper";
 
 const FIXTURE_PDF = path.join(process.cwd(), "test/fixtures/minimal-text.pdf");
-
-async function seedReadyPaper(): Promise<string> {
-  const db = getDb();
-  const [paper] = await db
-    .insert(papers)
-    .values({
-      source: "upload",
-      title: "Quiz integration test",
-      ingestStatus: "pending",
-    })
-    .returning();
-  await fs.copyFile(FIXTURE_PDF, paperPdfPath(paper.id));
-  await db
-    .update(papers)
-    .set({ filePath: paperPdfRelativePath(paper.id) })
-    .where(eq(papers.id, paper.id));
-
-  await ingestPost(new Request("http://localhost"), {
-    params: Promise.resolve({ id: paper.id }),
-  });
-
-  return paper.id;
-}
 
 function mockQuestion(index: number) {
   return {
@@ -51,9 +23,8 @@ describe("quiz generate and submit", () => {
   const createdIds: string[] = [];
 
   beforeEach(async () => {
-    const db = getDb();
-    await db.delete(quizzes);
-    await db.delete(settings);
+    clearQuizzesTables();
+    clearSettingsTable();
     process.env.OPENAI_API_KEY = "test-quiz-key";
     await patchSettingsRow({
       llmProvider: "openai_compatible",
@@ -62,16 +33,14 @@ describe("quiz generate and submit", () => {
   });
 
   afterAll(async () => {
-    const db = getDb();
     for (const id of createdIds) {
-      await db.delete(papers).where(eq(papers.id, id));
-      await fs.unlink(paperPdfPath(id)).catch(() => undefined);
+      await cleanupPaperArtifacts(id);
     }
     await closeDb();
   });
 
   it("generates >=3 MCQs and scores submit with explanations on wrong answers", async () => {
-    const paperId = await seedReadyPaper();
+    const paperId = await seedReadyPaperFromFixture("Quiz integration test", FIXTURE_PDF);
     createdIds.push(paperId);
 
     const mockPayload = {

@@ -1,8 +1,5 @@
-import { eq } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { chunks } from "@/db/schema/chunks";
-import { papers } from "@/db/schema/papers";
+import { listChunksForPaper } from "@/lib/chunks/repository";
+import { findPaperById } from "@/lib/papers/repository";
 import { completeChatJson, type ChatMessage } from "@/lib/llm/complete-chat";
 import { requireChatLlmConfig } from "@/lib/llm/config";
 import { getEffectiveLlmSettings } from "@/lib/settings/effective";
@@ -57,8 +54,7 @@ export async function generateStudyGoalsForPaper(
   paperId: string,
   fetchImpl?: typeof fetch,
 ): Promise<GenerateGoalsResult> {
-  const db = getDb();
-  const [paper] = await db.select().from(papers).where(eq(papers.id, paperId)).limit(1);
+  const paper = findPaperById(paperId);
   if (!paper) {
     return { ok: false, reason: "paper_not_found" };
   }
@@ -66,11 +62,10 @@ export async function generateStudyGoalsForPaper(
     return { ok: false, reason: "paper_not_ready" };
   }
 
-  const chunkRows = await db
-    .select({ content: chunks.content, section: chunks.section })
-    .from(chunks)
-    .where(eq(chunks.paperId, paperId))
-    .limit(12);
+  const chunkRows = listChunksForPaper(paperId, 12).map((row) => ({
+    content: row.content,
+    section: row.section,
+  }));
 
   if (chunkRows.length === 0) {
     return { ok: false, reason: "no_chunks" };

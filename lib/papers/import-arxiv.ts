@@ -1,13 +1,15 @@
-import { eq } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
 import {
   ArxivClientError,
   downloadArxivPdf,
   fetchArxivMetadata,
 } from "@/lib/arxiv/client";
 import { isValidArxivId, normalizeArxivId } from "@/lib/arxiv/ids";
+import {
+  deletePaperById,
+  findPaperByArxivId,
+  insertPaper,
+  updatePaper,
+} from "@/lib/papers/repository";
 import {
   ensurePaperStorageDir,
   paperPdfPath,
@@ -44,15 +46,9 @@ export async function importPaperByArxivId(
     };
   }
 
-  const db = getDb();
-  const existing = await db
-    .select({ id: papers.id })
-    .from(papers)
-    .where(eq(papers.arxivId, arxivId))
-    .limit(1);
-
-  if (existing[0]) {
-    return { status: "existing", paperId: existing[0].id };
+  const existing = findPaperByArxivId(arxivId);
+  if (existing) {
+    return { status: "existing", paperId: existing.id };
   }
 
   let metadata;
@@ -73,17 +69,14 @@ export async function importPaperByArxivId(
     };
   }
 
-  const [inserted] = await db
-    .insert(papers)
-    .values({
-      source: "arxiv",
-      arxivId,
-      title: metadata.title,
-      authors: metadata.authors,
-      abstract: metadata.abstract,
-      ingestStatus: "pending",
-    })
-    .returning({ id: papers.id });
+  const inserted = insertPaper({
+    source: "arxiv",
+    arxivId,
+    title: metadata.title,
+    authors: metadata.authors,
+    abstract: metadata.abstract,
+    ingestStatus: "pending",
+  });
 
   await ensurePaperStorageDir();
   const absolutePath = paperPdfPath(inserted.id);
@@ -92,7 +85,7 @@ export async function importPaperByArxivId(
   try {
     await downloadArxivPdf(arxivId, absolutePath);
   } catch {
-    await db.delete(papers).where(eq(papers.id, inserted.id));
+    deletePaperById(inserted.id);
     return {
       httpStatus: 502,
       code: "arxiv_pdf_failed",
@@ -100,10 +93,7 @@ export async function importPaperByArxivId(
     };
   }
 
-  await db
-    .update(papers)
-    .set({ filePath: relativePath, updatedAt: new Date() })
-    .where(eq(papers.id, inserted.id));
+  updatePaper(inserted.id, { filePath: relativePath });
 
   return { status: "created", paperId: inserted.id };
 }

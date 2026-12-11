@@ -1,7 +1,4 @@
-import { desc } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { papers } from "@/db/schema/papers";
+import { listPapers } from "@/lib/papers/repository";
 
 export type LibraryPaper = {
   id: string;
@@ -13,16 +10,12 @@ export type LibraryPaper = {
 };
 
 export async function listPapersForLibrary(): Promise<LibraryPaper[]> {
-  const db = getDb();
-  return db
-    .select({
-      id: papers.id,
-      title: papers.title,
-      arxivId: papers.arxivId,
-      ingestStatus: papers.ingestStatus,
-      source: papers.source,
-      updatedAt: papers.updatedAt,
-    })
-    .from(papers)
-    .orderBy(desc(papers.updatedAt));
+  return listPapers().map((paper) => ({
+    id: paper.id,
+    title: paper.title,
+    arxivId: paper.arxivId,
+    ingestStatus: paper.ingestStatus,
+    source: paper.source,
+    updatedAt: new Date(paper.updatedAt),
+  }));
 }

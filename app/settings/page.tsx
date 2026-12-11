@@ -29,8 +29,9 @@ export default async function SettingsPage() {
       <main className={styles.main}>
         <h1>LLM settings</h1>
         <p className={styles.lead}>
-          Configure chat models for cited study flows. Keys stay in environment variables; only
-          URLs and model names are stored locally.
+          Configure chat and embedding models for ingest, search, and cited study flows. API keys
+          stay in environment variables; URLs and model names are stored in your local SQLite data
+          directory.
         </p>
         <SettingsForm initial={initial} />
       </main>

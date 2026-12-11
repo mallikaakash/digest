@@ -12,6 +12,9 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 storage/papers/
+data/
+data-verify/
+data-e2e/
 *.log
 
 # Skill symlinks are machine-local (see scripts/setup-skills.sh)

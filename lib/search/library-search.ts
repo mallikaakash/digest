@@ -1,7 +1,8 @@
-import { cosineDistance, ilike, isNotNull, sql } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { chunks } from "@/db/schema/chunks";
+import {
+  countChunksWithEmbeddings,
+  searchChunksByKeyword,
+  searchChunksByVector,
+} from "@/lib/chunks/repository";
 import { EmbeddingProviderError, getEmbeddingProvider } from "@/lib/embeddings/provider";
 
 export type LibrarySearchResult = {
@@ -57,25 +58,11 @@ function mergeHits(hits: RankedHit[]): LibrarySearchResult[] {
 }
 
 export async function searchLibrary(query: string): Promise<LibrarySearchResult[]> {
-  const db = getDb();
-
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)` })
-    .from(chunks)
-    .where(isNotNull(chunks.embedding));
-  if (Number(count) === 0) {
+  if (countChunksWithEmbeddings() === 0) {
     return [];
   }
 
-  const keywordRows = await db
-    .select({
-      paperId: chunks.paperId,
-      content: chunks.content,
-    })
-    .from(chunks)
-    .where(ilike(chunks.content, `%${query}%`))
-    .limit(40);
-
+  const keywordRows = searchChunksByKeyword(query, { limit: 40 });
   const keywordHits: RankedHit[] = keywordRows.map((row, index) => ({
     paperId: row.paperId,
     content: makeSnippet(row.content, query),
@@ -84,23 +71,13 @@ export async function searchLibrary(query: string): Promise<LibrarySearchResult[
 
   let vectorHits: RankedHit[] = [];
   try {
-    const [queryEmbedding] = await getEmbeddingProvider().embedDocuments([query]);
-    const distance = cosineDistance(chunks.embedding, queryEmbedding);
-    const vectorRows = await db
-      .select({
-        paperId: chunks.paperId,
-        content: chunks.content,
-        distance,
-      })
-      .from(chunks)
-      .where(isNotNull(chunks.embedding))
-      .orderBy(distance)
-      .limit(30);
-
+    const provider = await getEmbeddingProvider();
+    const [queryEmbedding] = await provider.embedDocuments([query]);
+    const vectorRows = searchChunksByVector(queryEmbedding, { limit: 30 });
     vectorHits = vectorRows.map((row) => ({
       paperId: row.paperId,
       content: makeSnippet(row.content, query),
-      score: Math.max(0, 1 - Number(row.distance)),
+      score: Math.max(0, 1 - row.distance),
     }));
   } catch (err) {
     if (!(err instanceof EmbeddingProviderError)) {

@@ -44,4 +44,22 @@ Started: 2025-12-11
 
 2025-12-11 — US-018: hardened verify.sh gates, tsc regression test, README verification section.
 
+2025-12-11 — US-019: self-host README quickstart, MVP demo steps 1–8, PRD path sync, readme vitest.
+
+2025-12-11 — PRD + ARCHITECTURE approved (local-first): SQLite/sqlite-vec, no Docker, easy Ollama LLM setup; queued US-020–US-026.
+
+2025-12-11 — US-020: DIGEST_DATA_DIR + better-sqlite3 bootstrap, SQL migrations, health sqlite field.
+
+2025-12-11 — US-021: papers/chunks + PDFs under data dir on SQLite; hybrid retrieval in JS; PG paper FKs detached.
+
+2025-12-11 — US-022: sqlite-vec chunk_vectors vec0 KNN; hybrid chat/search; import guard tests.
+
+2025-12-11 — US-023: settings/goals/quizzes/chat on SQLite (004_app_tables); getDb() unified; dropped postgres + drizzle-orm; verify health SQLite-only.
+
+2025-12-11 — US-024: removed docker-compose + pgvector/migrate scripts; verify/README/AGENTS pnpm-only.
+
+2025-12-11 — US-025: Ollama/OpenAI embedding settings, dual test probes, ingest without OPENAI_API_KEY.
+
+2025-12-11 — US-026: README/PRD demo steps 1-8 aligned; quickstart pnpm + DIGEST_DATA_DIR.
+
 ---

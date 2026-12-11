@@ -1,14 +1,10 @@
 import { boolean, index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
-import { papers } from "./papers";
-
 export const studyGoals = pgTable(
   "study_goals",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    paperId: uuid("paper_id")
-      .notNull()
-      .references(() => papers.id, { onDelete: "cascade" }),
+    paperId: uuid("paper_id").notNull(),
     title: text("title").notNull(),
     description: text("description"),
     completed: boolean("completed").notNull().default(false),

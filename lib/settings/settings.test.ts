@@ -2,20 +2,42 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET, PATCH } from "@/app/api/v1/settings/route";
 import { POST as testPost } from "@/app/api/v1/settings/test/route";
-import { closeDb, getDb } from "@/db";
-import { settings } from "@/db/schema/settings";
+import { closeDb } from "@/db";
 import { readApiKeyFromEnv } from "@/lib/settings/effective";
 import { testLlmConnection } from "@/lib/settings/test-connection";
-import { getSettingsRow } from "@/lib/settings/store";
+import { clearSettingsTable, getSettingsRow } from "@/lib/settings/store";
 
 describe("LLM settings API", () => {
-  beforeEach(async () => {
-    const db = getDb();
-    await db.delete(settings);
+  beforeEach(() => {
+    clearSettingsTable();
   });
 
   afterAll(async () => {
     await closeDb();
+  });
+
+  it("PATCH persists embedding provider and model", async () => {
+    const response = await PATCH(
+      new Request("http://localhost/api/v1/settings", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          embeddingProvider: "ollama",
+          embeddingModel: "nomic-embed-text",
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      embeddingProvider: string;
+      embeddingModel: string;
+    };
+    expect(body.embeddingProvider).toBe("ollama");
+    expect(body.embeddingModel).toBe("nomic-embed-text");
+
+    const row = await getSettingsRow();
+    expect(row?.embeddingProvider).toBe("ollama");
+    expect(row?.embeddingModel).toBe("nomic-embed-text");
   });
 
   it("PATCH persists chat model and base URL", async () => {
@@ -71,6 +93,8 @@ describe("LLM settings API", () => {
         body: JSON.stringify({
           llmProvider: "ollama",
           chatBaseUrl: "http://127.0.0.1:11434",
+          embeddingProvider: "ollama",
+          embeddingModel: "nomic-embed-text",
         }),
       }),
     );
@@ -90,13 +114,31 @@ describe("LLM settings API", () => {
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ models: [] }), { status: 200 })),
+      vi.fn(async (input: RequestInfo) => {
+        const url = typeof input === "string" ? input : input.url;
+        if (url.includes("/api/tags")) {
+          return new Response(JSON.stringify({ models: [] }), { status: 200 });
+        }
+        if (url.includes("/api/embed")) {
+          return new Response(JSON.stringify({ embeddings: [[0.1, 0.2, 0.3]] }), { status: 200 });
+        }
+        if (url.includes("/embeddings")) {
+          return new Response(JSON.stringify({ data: [{ embedding: [0.1] }] }), { status: 200 });
+        }
+        return new Response("{}", { status: 404 });
+      }),
     );
     try {
       const response = await testPost(new Request("http://localhost/api/v1/settings/test", { method: "POST" }));
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { ok: boolean };
+      const body = (await response.json()) as {
+        ok: boolean;
+        chat: { ok: boolean };
+        embedding: { ok: boolean };
+      };
       expect(body.ok).toBe(true);
+      expect(body.chat.ok).toBe(true);
+      expect(body.embedding.ok).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }

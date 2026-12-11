@@ -1,70 +1,110 @@
-import { eq } from "drizzle-orm";
-
 import { getDb } from "@/db";
+
 import {
   SETTINGS_ROW_ID,
+  type EmbeddingProviderKind,
   type LlmProviderKind,
-  settings,
-} from "@/db/schema/settings";
+} from "./types";
 
 export type SettingsRow = {
   id: string;
   llmProvider: LlmProviderKind;
   chatModel: string | null;
   chatBaseUrl: string | null;
-  updatedAt: Date;
+  embeddingProvider: EmbeddingProviderKind | null;
+  embeddingModel: string | null;
+  updatedAt: string;
 };
 
 export type SettingsPatch = {
   llmProvider?: LlmProviderKind;
   chatModel?: string | null;
   chatBaseUrl?: string | null;
+  embeddingProvider?: EmbeddingProviderKind;
+  embeddingModel?: string | null;
 };
 
-function normalizeProvider(value: string): LlmProviderKind {
+type SettingsSqlRow = {
+  id: string;
+  llm_provider: string;
+  chat_model: string | null;
+  chat_base_url: string | null;
+  embedding_provider: string | null;
+  embedding_model: string | null;
+  updated_at: string;
+};
+
+function normalizeLlmProvider(value: string): LlmProviderKind {
   return value === "ollama" ? "ollama" : "openai_compatible";
 }
 
-export async function getSettingsRow(): Promise<SettingsRow | null> {
-  const db = getDb();
-  const [row] = await db.select().from(settings).where(eq(settings.id, SETTINGS_ROW_ID)).limit(1);
-  if (!row) {
+function normalizeEmbeddingProvider(value: string | null): EmbeddingProviderKind | null {
+  if (!value) {
     return null;
   }
+  return value === "ollama" ? "ollama" : "openai_compatible";
+}
+
+function mapRow(row: SettingsSqlRow): SettingsRow {
   return {
     id: row.id,
-    llmProvider: normalizeProvider(row.llmProvider),
-    chatModel: row.chatModel,
-    chatBaseUrl: row.chatBaseUrl,
-    updatedAt: row.updatedAt,
+    llmProvider: normalizeLlmProvider(row.llm_provider),
+    chatModel: row.chat_model,
+    chatBaseUrl: row.chat_base_url,
+    embeddingProvider: normalizeEmbeddingProvider(row.embedding_provider),
+    embeddingModel: row.embedding_model,
+    updatedAt: row.updated_at,
   };
+}
+
+const SELECT_SETTINGS = `SELECT id, llm_provider, chat_model, chat_base_url, embedding_provider, embedding_model, updated_at
+  FROM settings WHERE id = ?`;
+
+export async function getSettingsRow(): Promise<SettingsRow | null> {
+  const db = getDb();
+  const row = db.prepare(SELECT_SETTINGS).get(SETTINGS_ROW_ID) as SettingsSqlRow | undefined;
+  return row ? mapRow(row) : null;
 }
 
 export async function patchSettingsRow(patch: SettingsPatch): Promise<SettingsRow> {
   const db = getDb();
   const existing = await getSettingsRow();
 
-  const values = {
-    id: SETTINGS_ROW_ID,
-    llmProvider: patch.llmProvider ?? existing?.llmProvider ?? "openai_compatible",
-    chatModel: patch.chatModel !== undefined ? patch.chatModel : (existing?.chatModel ?? null),
-    chatBaseUrl:
-      patch.chatBaseUrl !== undefined ? patch.chatBaseUrl : (existing?.chatBaseUrl ?? null),
-    updatedAt: new Date(),
-  };
+  const llmProvider = patch.llmProvider ?? existing?.llmProvider ?? "openai_compatible";
+  const chatModel = patch.chatModel !== undefined ? patch.chatModel : (existing?.chatModel ?? null);
+  const chatBaseUrl =
+    patch.chatBaseUrl !== undefined ? patch.chatBaseUrl : (existing?.chatBaseUrl ?? null);
+  const embeddingProvider =
+    patch.embeddingProvider ?? existing?.embeddingProvider ?? "openai_compatible";
+  const embeddingModel =
+    patch.embeddingModel !== undefined ? patch.embeddingModel : (existing?.embeddingModel ?? null);
 
   if (existing) {
-    await db
-      .update(settings)
-      .set({
-        llmProvider: values.llmProvider,
-        chatModel: values.chatModel,
-        chatBaseUrl: values.chatBaseUrl,
-        updatedAt: values.updatedAt,
-      })
-      .where(eq(settings.id, SETTINGS_ROW_ID));
+    db.prepare(
+      `UPDATE settings SET llm_provider = ?, chat_model = ?, chat_base_url = ?,
+        embedding_provider = ?, embedding_model = ?, updated_at = datetime('now')
+       WHERE id = ?`,
+    ).run(
+      llmProvider,
+      chatModel,
+      chatBaseUrl,
+      embeddingProvider,
+      embeddingModel,
+      SETTINGS_ROW_ID,
+    );
   } else {
-    await db.insert(settings).values(values);
+    db.prepare(
+      `INSERT INTO settings
+        (id, llm_provider, chat_model, chat_base_url, embedding_provider, embedding_model)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      SETTINGS_ROW_ID,
+      llmProvider,
+      chatModel,
+      chatBaseUrl,
+      embeddingProvider,
+      embeddingModel,
+    );
   }
 
   const updated = await getSettingsRow();
@@ -72,4 +112,8 @@ export async function patchSettingsRow(patch: SettingsPatch): Promise<SettingsRo
     throw new Error("settings row missing after patch");
   }
   return updated;
+}
+
+export function clearSettingsTable(): void {
+  getDb().prepare("DELETE FROM settings").run();
 }
