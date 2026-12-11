@@ -3,6 +3,7 @@ export * from "./papers";
 export * from "./settings";
 export * from "./study-goals";
 export * from "./quizzes";
+export * from "./chat";
 
 import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
 

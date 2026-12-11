@@ -38,4 +38,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-013: quizzes tables, generate/submit APIs, graded explanations.
 
+2025-12-11 — US-014: multi-paper chat sessions (max 3) with cross-paper citations.
+
 ---

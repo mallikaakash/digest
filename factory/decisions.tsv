@@ -14,3 +14,4 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T09:30:00Z	US-011	complete	ReaderWorkspace chat panel + citation page jump	userStories.US-011.passes=true
 2025-12-11T09:40:00Z	US-012	complete	study_goals LLM generate + checkbox PATCH	userStories.US-012.passes=true
 2025-12-11T09:50:00Z	US-013	complete	quiz MCQ generate + submit scoring	userStories.US-013.passes=true
+2025-12-11T10:00:00Z	US-014	complete	chat_threads junction + session messages	userStories.US-014.passes=true

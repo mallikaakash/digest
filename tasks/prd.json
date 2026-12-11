@@ -224,7 +224,7 @@
         "Integration test uses two fixture papers"
       ],
       "priority": 14,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-010"
       ]

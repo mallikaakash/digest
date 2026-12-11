@@ -78,3 +78,17 @@ export async function retrieveChunksForPaper(
       section: row.section,
     }));
 }
+
+export async function retrieveChunksForPapers(
+  paperIds: string[],
+  query: string,
+  perPaperLimit = 4,
+  totalLimit = 10,
+): Promise<RetrievedChunk[]> {
+  const combined: RetrievedChunk[] = [];
+  for (const paperId of paperIds) {
+    const rows = await retrieveChunksForPaper(paperId, query, perPaperLimit);
+    combined.push(...rows);
+  }
+  return combined.slice(0, totalLimit);
+}
