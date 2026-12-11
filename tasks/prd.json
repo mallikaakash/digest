@@ -286,7 +286,7 @@
         "README documents verify command"
       ],
       "priority": 18,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-011"
       ]

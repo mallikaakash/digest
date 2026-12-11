@@ -42,4 +42,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-017: marketing landing hero, feature grid, library CTA, landing e2e.
 
+2025-12-11 — US-018: hardened verify.sh gates, tsc regression test, README verification section.
+
 ---

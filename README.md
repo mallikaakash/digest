@@ -39,6 +39,25 @@ curl -s -X POST "http://localhost:3000/api/v1/papers/<paper-id>/ingest"
 
 After container start (or on deploy), apply migrations before serving traffic. Development: run `./scripts/migrate.sh` once `db` is healthy.
 
+## Verification
+
+Run the full factory gate before merging or marking a story complete:
+
+```bash
+docker compose up -d db
+./scripts/verify.sh
+```
+
+`./scripts/verify.sh` runs, in order:
+
+1. `pnpm exec tsc --noEmit` — fails immediately on TypeScript errors (regression covered by `lib/verify/tsc-gate.test.ts`)
+2. `pnpm build`
+3. Docker Compose validation, DB migrations, pgvector check, and a short Next.js health smoke (`scripts/db-integration.sh`)
+4. `pnpm test` (Vitest against Postgres)
+5. Playwright e2e on port `3002` (set `VERIFY_SKIP_PLAYWRIGHT=1` to skip UI smoke only)
+
+Requires **pnpm** and a running **Docker** daemon for integration and e2e steps.
+
 ## Commits
 
 - The agent should commit small, frequent checkpoints (see `.cursor/rules/git-commit-rhythm.mdc`).
