@@ -146,7 +146,7 @@
         "Playwright: reader shows canvas or pdf viewer root element"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-008"
       ]
@@ -239,7 +239,7 @@
         "Empty library returns empty array 200"
       ],
       "priority": 15,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-006"
       ]

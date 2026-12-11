@@ -26,4 +26,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-009: GET /api/v1/papers/:id/file, pdf.js reader on /papers/[id], reader Playwright spec.
 
+2025-12-11 — US-015: GET /api/v1/search hybrid keyword + vector over chunks.
+
 ---
