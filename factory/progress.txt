@@ -36,4 +36,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-012: study_goals table, generate/PATCH APIs, Goals tab UI.
 
+2025-12-11 — US-013: quizzes tables, generate/submit APIs, graded explanations.
+
 ---

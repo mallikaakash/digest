@@ -13,3 +13,4 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T09:20:00Z	US-010	complete	RAG chunks + OpenAI/Ollama JSON chat citations	userStories.US-010.passes=true
 2025-12-11T09:30:00Z	US-011	complete	ReaderWorkspace chat panel + citation page jump	userStories.US-011.passes=true
 2025-12-11T09:40:00Z	US-012	complete	study_goals LLM generate + checkbox PATCH	userStories.US-012.passes=true
+2025-12-11T09:50:00Z	US-013	complete	quiz MCQ generate + submit scoring	userStories.US-013.passes=true

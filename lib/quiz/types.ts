@@ -1,0 +1,29 @@
+export type QuizQuestionPublic = {
+  id: string;
+  prompt: string;
+  choices: string[];
+};
+
+export type QuizGenerateResponse = {
+  quizId: string;
+  questions: QuizQuestionPublic[];
+};
+
+export type QuizSubmitAnswer = {
+  questionId: string;
+  choiceIndex: number;
+};
+
+export type QuizSubmitResultItem = {
+  questionId: string;
+  correct: boolean;
+  choiceIndex: number;
+  explanation?: string;
+};
+
+export type QuizSubmitResponse = {
+  attemptId: string;
+  score: number;
+  total: number;
+  results: QuizSubmitResultItem[];
+};
