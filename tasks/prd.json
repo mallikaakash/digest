@@ -34,7 +34,7 @@
         "Integration test or script asserts pgvector extension enabled"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-001"
       ]

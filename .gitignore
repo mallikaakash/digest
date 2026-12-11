@@ -8,6 +8,7 @@ dist/
 .turbo/
 .taste-skill/
 coverage/
+*.tsbuildinfo
 storage/papers/
 *.log
 

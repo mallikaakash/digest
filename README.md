@@ -22,6 +22,17 @@ Current phase: read `factory/PHASE` (`execute` — PRD approved 2025-12-11; see 
 
 **Linked skills** (personal store): see [.cursor/skills/README.md](.cursor/skills/README.md) — run `./scripts/setup-skills.sh`.
 
+## Local database (self-host)
+
+```bash
+docker compose up -d db
+export DATABASE_URL=postgresql://digest:digest@localhost:5432/digest
+./scripts/migrate.sh    # run after first boot or pulling new migrations
+curl -s http://localhost:3000/api/v1/health
+```
+
+After container start (or on deploy), apply migrations before serving traffic. Development: run `./scripts/migrate.sh` once `db` is healthy.
+
 ## Commits
 
 - The agent should commit small, frequent checkpoints (see `.cursor/rules/git-commit-rhythm.mdc`).

@@ -24,4 +24,11 @@ if grep -q '"build"' package.json; then
   echo "verify: build ok"
 fi
 
+if [[ -f docker-compose.yml ]] && command -v docker >/dev/null 2>&1; then
+  docker compose config >/dev/null
+  echo "verify: docker compose config ok"
+  "$ROOT/scripts/db-integration.sh"
+  echo "verify: db integration ok"
+fi
+
 echo "verify: all checks passed"
