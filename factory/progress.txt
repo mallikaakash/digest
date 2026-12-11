@@ -24,4 +24,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-008: /library UI with ingest badges, paper cards, Playwright e2e, reader stub route.
 
+2025-12-11 — US-009: GET /api/v1/papers/:id/file, pdf.js reader on /papers/[id], reader Playwright spec.
+
 ---

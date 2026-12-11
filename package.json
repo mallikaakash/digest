@@ -12,7 +12,8 @@
     "migrate": "drizzle-kit migrate",
     "db:generate": "drizzle-kit generate",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "postinstall": "node ./scripts/copy-pdf-worker.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.44.2",
@@ -20,6 +21,7 @@
     "postgres": "^3.4.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "pdfjs-dist": "^5.4.149",
     "unpdf": "^3.0.0"
   },
   "devDependencies": {

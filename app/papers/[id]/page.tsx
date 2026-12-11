@@ -2,17 +2,18 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
+import { PdfViewer } from "@/components/reader/pdf-viewer";
+import { IngestBadge } from "@/components/library/ingest-badge";
 import { getDb } from "@/db";
 import { papers } from "@/db/schema/papers";
-import { IngestBadge } from "@/components/library/ingest-badge";
 
-import styles from "./reader-stub.module.css";
+import styles from "./reader.module.css";
 
 export const dynamic = "force-dynamic";
 
 type PageProps = { params: Promise<{ id: string }> };
 
-export default async function PaperReaderStubPage({ params }: PageProps) {
+export default async function PaperReaderPage({ params }: PageProps) {
   const { id } = await params;
   const db = getDb();
   const [paper] = await db
@@ -29,17 +30,30 @@ export default async function PaperReaderStubPage({ params }: PageProps) {
     notFound();
   }
 
+  const canRenderPdf = paper.ingestStatus === "ready";
+
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <Link href="/library" className={styles.back}>
-          ← Library
-        </Link>
+        <div className={styles.headerMain}>
+          <Link href="/library" className={styles.back}>
+            ← Library
+          </Link>
+          <h1 className={styles.title}>{paper.title}</h1>
+        </div>
         <IngestBadge status={paper.ingestStatus} />
       </header>
       <main className={styles.main}>
-        <h1>{paper.title}</h1>
-        <p className={styles.note}>PDF reader and chat arrive in US-009+.</p>
+        {canRenderPdf ? (
+          <div className={styles.viewerFrame}>
+            <PdfViewer paperId={paper.id} fileUrl={`/api/v1/papers/${paper.id}/file`} />
+          </div>
+        ) : (
+          <p className={styles.notice}>
+            PDF will appear after ingest completes. Run{" "}
+            <code>POST /api/v1/papers/{paper.id}/ingest</code>.
+          </p>
+        )}
       </main>
     </div>
   );

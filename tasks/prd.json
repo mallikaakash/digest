@@ -131,7 +131,7 @@
         "./scripts/verify.sh exits 0"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-006"
       ]

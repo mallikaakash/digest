@@ -7,3 +7,4 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T08:30:00Z	US-006	complete	ingest run sets ready/failed, chunks+vectors, ingest API	userStories.US-006.passes=true
 2025-12-11T08:35:00Z	US-007	complete	INSTANCE_SECRET Bearer on POST papers+ingest; GET health open	userStories.US-007.passes=true
 2025-12-11T08:40:00Z	US-008	complete	/library cards+badges, playwright in verify, /papers/[id] stub	userStories.US-008.passes=true
+2025-12-11T08:45:00Z	US-009	complete	pdf file API + pdfjs viewer canvas, ready-gated file route	userStories.US-009.passes=true
