@@ -16,4 +16,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-004: POST /api/v1/papers arXiv import, PDF to storage/papers, idempotent 200/201, vitest.
 
+2025-12-11 — US-005: multipart PDF upload on POST /api/v1/papers, 32MB default cap, source=upload.
+
 ---

@@ -66,7 +66,7 @@
         "PDF file exists under storage/papers after success"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-003"
       ]
@@ -82,7 +82,7 @@
         "Paper row source=upload with stored file path"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-003"
       ]
