@@ -8,6 +8,8 @@ dist/
 .turbo/
 .taste-skill/
 coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 storage/papers/
 *.log

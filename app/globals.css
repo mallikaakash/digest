@@ -1,12 +1,26 @@
+:root {
+  --bg: #0a0a0b;
+  --surface: #141416;
+  --fg: #f4f4f5;
+  --muted: #a1a1aa;
+  --border: #27272a;
+  --accent: #3b82f6;
+}
+
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
   font-family:
+    Inter,
     system-ui,
     -apple-system,
     "Segoe UI",
@@ -15,8 +29,17 @@ body {
   line-height: 1.5;
 }
 
-main {
-  max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1.5rem;
+a {
+  color: inherit;
+}
+
+code {
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+  font-size: 0.9em;
 }

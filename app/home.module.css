@@ -1,0 +1,42 @@
+.main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 5rem 1.5rem 4rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.main h1 {
+  margin: 0 0 1rem;
+  font-size: clamp(2.5rem, 8vw, 3.5rem);
+  line-height: 1.05;
+}
+
+.lead {
+  margin: 0 0 1.75rem;
+  color: #d4d4d8;
+  font-size: 1.05rem;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border-radius: 9999px;
+  background: #f4f4f5;
+  color: #0a0a0b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cta:hover {
+  background: #ffffff;
+}

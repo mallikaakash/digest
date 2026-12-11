@@ -1,0 +1,30 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.pending {
+  background: rgb(63 63 70 / 0.35);
+  color: #d4d4d8;
+}
+
+.processing {
+  background: rgb(59 130 246 / 0.2);
+  color: #93c5fd;
+}
+
+.ready {
+  background: rgb(34 197 94 / 0.18);
+  color: #86efac;
+}
+
+.failed {
+  background: rgb(239 68 68 / 0.18);
+  color: #fca5a5;
+}

@@ -34,6 +34,11 @@ if [[ -f docker-compose.yml ]] && command -v docker >/dev/null 2>&1; then
     pnpm test
     echo "verify: test ok"
   fi
+  if [[ -f playwright.config.ts ]]; then
+    pnpm exec playwright install chromium
+    PLAYWRIGHT_PORT=3002 pnpm exec playwright test
+    echo "verify: playwright ok"
+  fi
 fi
 
 echo "verify: all checks passed"
