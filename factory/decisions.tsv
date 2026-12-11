@@ -5,3 +5,4 @@ timestamp	story_id	event	summary	predicate_delta
 2025-12-11T08:20:00Z	US-004	complete	POST /api/v1/papers arxivId import, PDF on disk, idempotent	userStories.US-004.passes=true
 2025-12-11T08:25:00Z	US-005	complete	multipart PDF upload, 413 size limit, invalid type 400	userStories.US-005.passes=true
 2025-12-11T08:30:00Z	US-006	complete	ingest run sets ready/failed, chunks+vectors, ingest API	userStories.US-006.passes=true
+2025-12-11T08:35:00Z	US-007	complete	INSTANCE_SECRET Bearer on POST papers+ingest; GET health open	userStories.US-007.passes=true

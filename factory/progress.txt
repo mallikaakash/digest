@@ -20,4 +20,6 @@ Started: 2025-12-11
 
 2025-12-11 — US-006: ingest pipeline (unpdf extract, chunk, embed), POST /api/v1/papers/:id/ingest, deterministic/OpenAI embeddings.
 
+2025-12-11 — US-007: optional INSTANCE_SECRET Bearer guard on mutating API routes.
+
 ---
