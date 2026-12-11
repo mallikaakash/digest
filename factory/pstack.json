@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "requirePlugin": true,
+  "pluginInstallHint": "In Cursor chat: /add-plugin pstack then /setup-pstack (new chat after setup)",
+  "optionalPlugin": "cursor-team-kit",
+  "storyPlaybookDefault": "feature",
+  "longHorizonPlaybook": "autonomous-run",
+  "playbookByStoryKind": {
+    "feature": "feature",
+    "refactor": "refactoring",
+    "bug": "bug-fix",
+    "perf": "perf-issue",
+    "prototype": "prototype",
+    "investigation": "investigation"
+  },
+  "verifyCommand": "./scripts/verify.sh",
+  "checkpointFile": "factory/decisions.tsv"
+}

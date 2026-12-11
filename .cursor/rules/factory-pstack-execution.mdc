@@ -1,0 +1,17 @@
+---
+description: Use pstack /poteto-mode for factory execute phase when enabled
+alwaysApply: false
+globs: factory/**,tasks/prd.json,scripts/factory-*.sh,scripts/ensure-pstack.sh
+---
+
+# Factory execution uses pstack
+
+When `factory/PHASE` is `execute` and `factory/pstack.json` has `"enabled": true`:
+
+1. Load skills **factory-pstack** (per story) or **factory-long-horizon** (run-until-done).
+2. User should have **`/poteto-mode` in Custom Mode** (Option+Enter) for multi-turn runs.
+3. Per story: `./scripts/factory-poteto-prompt.sh <US-XXX>` — execute under poteto-mode.
+4. Never mark `passes: true` without `./scripts/verify.sh` and `./scripts/mark-story-complete.sh`.
+5. Long horizon: `/loop` + `factory/LONG_HORIZON_PROMPT.md` + **factory-long-horizon**.
+
+If `ensure-pstack.sh` fails, run `./scripts/setup-pstack.sh` instructions; do not skip playbooks silently.

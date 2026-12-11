@@ -24,15 +24,20 @@ Optional heavier spec pipelines (install separately):
 
 Digest defaults to the lighter **PRD.md + prd.json** path so the Ralph hooks stay simple.
 
-## Phase 1 — Execute loop
+## Phase 1 — Execute loop (pstack / Poteto)
+
+**Install once:** `./scripts/setup-pstack.sh` → run `/add-plugin pstack` and `/setup-pstack` in Cursor chat.
 
 | Mechanism | Use |
 |-----------|-----|
-| **factory-run** skill | One story per agent run |
-| **`factory/PROMPT.md`** | Paste or `/loop 30m` with this prompt |
-| **Stop hook** | `.cursor/hooks/factory-stop.sh` continues until stories done (max 5 auto follow-ups per Cursor session) |
-| **`scripts/verify.sh`** | Gate — must exit 0 before marking a story complete |
-| **Git commits** | After each story (see `git-commit-rhythm` rule) |
+| **`/poteto-mode`** (Custom Mode) | Playbooks for rigorous implementation |
+| **factory-pstack** skill | Wires each `prd.json` story → poteto playbook |
+| **factory-run** skill | One story per run; calls pstack when `factory/pstack.json` enabled |
+| **factory-long-horizon** + **`factory/LONG_HORIZON_PROMPT.md`** | Many stories via `autonomous-run` + `/loop 45m` |
+| **`scripts/factory-poteto-prompt.sh US-XXX`** | Generates the `/poteto-mode` task text |
+| **Stop hook** | Continues with pstack-aware follow-up (max 5 per session) |
+| **`factory/decisions.tsv`** | Checkpoint log (poteto show-me-your-work alignment) |
+| **`scripts/verify.sh`** | Digest gate — must exit 0 before `mark-story-complete` |
 
 ### Start a run
 

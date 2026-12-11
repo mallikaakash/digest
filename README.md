@@ -8,7 +8,7 @@ Workspace for spec-driven builds (PRD → architecture → design → verify loo
 |------|------|
 | 1 | **Phase 0 PRD** — skill `phase-0-prd` → `docs/PRD.md`, `docs/ARCHITECTURE.md` |
 | 2 | **Stories** — skill `prd-to-stories` → `tasks/prd.json` |
-| 3 | **Execute** — skill `factory-run` or paste `factory/PROMPT.md`; stop hook continues up to 5× |
+| 3 | **Execute** — `/poteto-mode` (Custom Mode) + `factory-run` / `factory-pstack`; long runs: `factory-long-horizon` + `/loop` |
 
 Full guide: [docs/FACTORY.md](docs/FACTORY.md). Ecosystem survey: [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md).
 
@@ -16,7 +16,9 @@ Current phase: read `factory/PHASE` (`architect` until PRD is approved).
 
 ## Skills
 
-**Project skills** (in repo): `phase-0-prd`, `prd-to-stories`, `factory-run`.
+**Project skills** (in repo): `phase-0-prd`, `prd-to-stories`, `factory-run`, `factory-pstack`, `factory-long-horizon`.
+
+**pstack plugin** (Cursor chat, not git): `/add-plugin pstack` — see `./scripts/setup-pstack.sh`.
 
 **Linked skills** (personal store): see [.cursor/skills/README.md](.cursor/skills/README.md) — run `./scripts/setup-skills.sh`.
 

@@ -38,9 +38,17 @@ if [[ "$STATUS" == "error" ]] || [[ "$STATUS" == "aborted" ]]; then
 fi
 
 NEXT=$(./scripts/pick-next-story.sh 2>/dev/null || true)
-MSG="Continue factory-run: implement the next story in tasks/prd.json (one story only, verify, commit)."
-if [[ -n "$NEXT" ]]; then
-  MSG="Continue factory-run: implement ${NEXT} only. Run scripts/verify.sh, commit, mark-story-complete."
+if [[ -f factory/pstack.json ]] && jq -e '.enabled == true' factory/pstack.json >/dev/null 2>&1; then
+  if [[ -n "$NEXT" ]]; then
+    MSG="Continue factory (${NEXT}): keep /poteto-mode Custom Mode on. Read factory-pstack, run ./scripts/factory-poteto-prompt.sh ${NEXT}, then verify + mark-story-complete."
+  else
+    MSG="Continue factory: /poteto-mode Custom Mode on. factory-run for next tasks/prd.json story via factory-poteto-prompt.sh."
+  fi
+else
+  MSG="Continue factory-run: implement the next story in tasks/prd.json (one story only, verify, commit)."
+  if [[ -n "$NEXT" ]]; then
+    MSG="Continue factory-run: implement ${NEXT} only. Run scripts/verify.sh, commit, mark-story-complete."
+  fi
 fi
 
 jq -n --arg m "$MSG" '{followup_message: $m}'

@@ -27,8 +27,24 @@
             "type": "array",
             "items": { "type": "string" }
           },
-          "notes": { "type": "string" }
+          "notes": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["feature", "refactor", "bug", "perf", "prototype", "investigation"]
+          },
+          "playbook": {
+            "type": "string",
+            "description": "poteto-mode playbook override (feature, bug-fix, refactoring, …)"
+          }
         }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "properties": {
+        "engine": { "type": "string", "enum": ["pstack", "plain"] },
+        "storyPlaybookDefault": { "type": "string" },
+        "longHorizonPlaybook": { "type": "string" }
       }
     },
     "backlog": {

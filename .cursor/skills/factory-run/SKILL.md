@@ -18,6 +18,15 @@ One run = **exactly one** incomplete story from `tasks/prd.json`.
 
 ## Implement
 
+### pstack (default when `factory/pstack.json` → `enabled`)
+
+1. Read **factory-pstack** skill.
+2. `./scripts/ensure-pstack.sh` — if it fails, instruct user to run `./scripts/setup-pstack.sh` and stop.
+3. Run `./scripts/factory-poteto-prompt.sh <story-id>` and execute that prompt with **`/poteto-mode`** active (Custom Mode for multi-step work).
+4. Poteto playbooks own implementation rigor; digest still owns `verify.sh` + `mark-story-complete`.
+
+### Fallback (`enabled: false` or user override)
+
 - Implement only what the story requires; no drive-by refactors.
 - Compose UI from `docs/DESIGN.md` + frontend skills (`design-taste-frontend`, `ui-ux-pro-max`, `anti-slop-design`).
 - Respect `AGENTS.md` stack locks.

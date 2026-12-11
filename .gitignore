@@ -19,3 +19,7 @@ coverage/
 !.cursor/skills/prd-to-stories/**
 !.cursor/skills/factory-run/
 !.cursor/skills/factory-run/**
+!.cursor/skills/factory-pstack/
+!.cursor/skills/factory-pstack/**
+!.cursor/skills/factory-long-horizon/
+!.cursor/skills/factory-long-horizon/**

@@ -2,6 +2,11 @@
   "project": "digest",
   "branchName": "factory/mvp",
   "description": "Replace after Phase 0 — placeholder until prd-to-stories runs",
+  "execution": {
+    "engine": "pstack",
+    "storyPlaybookDefault": "feature",
+    "longHorizonPlaybook": "autonomous-run"
+  },
   "userStories": [
     {
       "id": "US-001",
