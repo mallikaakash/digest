@@ -144,19 +144,6 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
   :where(.btn,.git,.controls button,#platforms button,.steps button)::after { display:none }
 }
 
-#motion-toggle {
-  position:absolute; right:3%; top:510px;
-  width:38px; height:38px; border-radius:50%;
-  background:#111; border:1px solid #393939; color:#bbb;
-}
-#motion-toggle:hover { color:white; border-color:#777 }
-#motion-toggle svg { vertical-align:middle; width:18px; height:18px }
-#motion-toggle[data-paused=false] path:last-child,
-#motion-toggle[data-paused=true] path:first-child { display:none }
-@media(max-width:900px) {
-  #motion-toggle { top:105px; right:2%; width:34px; height:34px }
-}
-
 @media(max-width:530px) {
   #watch::after { left:calc(-50% - 63px) }
   h1 { font-size:min(13.8vw,4.55rem) }
@@ -205,14 +192,6 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
 .site-footer { margin: 0 auto; max-width: 1920px; color:#c6c6c6 }
 .meadow { position:relative; overflow:hidden }
 #kite-scene { display:block; width:100%; height:auto; mix-blend-mode:screen }
-#meadow-toggle {
-  position:absolute; right:3%; top:8%; width:36px; height:36px;
-  color:#aaa; border:1px solid #393939; border-radius:50%; background:#111;
-}
-#meadow-toggle:hover { color:white; border-color:#777 }
-#meadow-toggle svg { width:17px; height:17px; vertical-align:middle }
-#meadow-toggle[data-paused=false] path:last-child,
-#meadow-toggle[data-paused=true] path:first-child { display:none }
 .footer-inner { width:min(94%,1440px); margin:0 auto; padding:1% 0 .5% }
 .footer-links {
   display:grid; grid-template-columns:1.34fr 1fr 1.13fr .85fr; gap:4%;
@@ -230,7 +209,6 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
 #privacy { scroll-margin-block:100px }
 @media(max-width:760px) {
   #kite-scene { width:123%; margin-left:-7% }
-  #meadow-toggle { width:32px; height:32px; top:0 }
   .footer-inner { width:90% }
   .footer-links { grid-template-columns:1fr 1fr; gap:28px 18px; font-size:.91rem }
   .footer-links .signature a { font-size:2em }

@@ -1,8 +1,7 @@
 // Draw in page coordinates, then project each sheet onto the same 30° grid.
 const canvas = document.getElementById("papers");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const toggle = document.getElementById("motion-toggle");
-let visible = false, paused = false, frame = 0, pointer = null;
+let visible = false, frame = 0, pointer = null;
 let elapsed = 0, previous = null;
 const cycle = (time, period) => Math.sin(Math.PI * time / period) ** 2;
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -11,7 +10,7 @@ const smooth = value => clamp(value) ** 2 * (3 - 2 * clamp(value));
 function drawPapers(now) {
   frame = 0;
   if (!visible || document.hidden) return;
-  const running = !reduced.matches && !paused;
+  const running = !reduced.matches;
   // Use visible time so returning to the tab never skips a stroke.
   if (running && previous !== null) {
     const delta = now - previous;
@@ -210,27 +209,15 @@ new IntersectionObserver(([entry]) => {
   previous = null;
   requestDraw();
 }).observe(canvas);
-function syncPlayback() {
+function refreshMotion() {
   previous = null;
   pointer = null;
-  const meadowToggle = document.getElementById("meadow-toggle");
-  meadowToggle.hidden = toggle.hidden = reduced.matches;
-  toggle.setAttribute("aria-label", paused ? "Play background animation" : "Pause background animation");
-  meadowToggle.dataset.paused = toggle.dataset.paused = String(paused);
-  meadowToggle.setAttribute("aria-label", toggle.getAttribute("aria-label"));
-  document.dispatchEvent(new Event("digest-playback"));
   requestDraw();
 }
-document.getElementById("meadow-toggle").onclick = () => toggle.click();
-toggle.addEventListener("click", () => {
-  paused = !paused;
-  syncPlayback();
-});
-document.addEventListener("visibilitychange", syncPlayback);
-reduced.addEventListener("change", syncPlayback);
-syncPlayback();
+document.addEventListener("visibilitychange", refreshMotion);
+reduced.addEventListener("change", refreshMotion);
 canvas.parentElement.addEventListener("pointermove", event => {
-  if (!visible || paused || reduced.matches || event.pointerType === "touch") return;
+  if (!visible || reduced.matches || event.pointerType === "touch") return;
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left, y = event.clientY - rect.top;
   if (y > 585 || (x > rect.width * .43 && x < rect.width * .57)) {

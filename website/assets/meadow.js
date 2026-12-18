@@ -4,7 +4,7 @@
   const scene = document.getElementById("kite-scene");
   const ctx = scene.getContext("2d");
   const atlas = new Image();
-  const motion = document.getElementById("meadow-toggle");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const tau = Math.PI * 2;
   const { sin, cos } = Math;
   const stride = .88;
@@ -359,7 +359,7 @@
   function render(now) {
     frame = 0;
     if (!onscreen || document.hidden) return;
-    const moving = !motion.hidden && motion.dataset.paused !== "true";
+    const moving = !reducedMotion.matches;
     if (moving && last !== null) {
       if (now-last < 1000/48-1) return request();
       time += Math.min(now-last,80)/1000;
@@ -377,12 +377,17 @@
     }
     request();
   }, {rootMargin:"0px 0px 60px"}).observe(scene);
-  document.addEventListener("digest-playback",()=>{ last=null;request(); });
+  function refreshMotion() {
+    last = null;
+    request();
+  }
+  document.addEventListener("visibilitychange", refreshMotion);
+  reducedMotion.addEventListener("change", refreshMotion);
   function breeze(event) {
     const rect = scene.getBoundingClientRect();
     const x = (event.clientX-rect.left)*1774/rect.width;
     const y = (event.clientY-rect.top)*555/rect.height;
-    if (!motion.hidden && motion.dataset.paused !== "true" && Math.hypot(x-kiteX,y-kiteY)<145 && time-gustStart>3) gustStart=time;
+    if (!reducedMotion.matches && Math.hypot(x-kiteX,y-kiteY)<145 && time-gustStart>3) gustStart=time;
   }
   scene.addEventListener("pointermove",breeze);
   scene.addEventListener("pointerdown",breeze);

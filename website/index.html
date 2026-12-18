@@ -11,7 +11,7 @@
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.67 22.61c.58.1.79-.25.79-.56v-2.16c-3.22.7-3.9-1.37-3.9-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.04 1.77 2.72 1.26 3.39.96.1-.75.4-1.26.74-1.55-2.57-.29-5.28-1.29-5.28-5.74 0-1.27.45-2.31 1.19-3.12-.12-.29-.52-1.47.11-3.08 0 0 .97-.31 3.19 1.19a11.2 11.2 0 0 1 5.8 0c2.22-1.5 3.19-1.19 3.19-1.19.63 1.61.23 2.79.11 3.08.74.81 1.19 1.85 1.19 3.12 0 4.46-2.71 5.44-5.3 5.73.42.36.79 1.07.79 2.15v3.2c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></symbol>
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
-<symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z" fill="currentColor"/></symbol>
+<symbol id="pages" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
 <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
 <symbol id="right" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
 </svg>
@@ -21,14 +21,11 @@
 <main id="top">
 <section class="hero">
 <canvas id="papers" aria-hidden="true"></canvas>
-<button id="motion-toggle" hidden aria-label="Pause background animation">
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="m8 6 10 6-10 6z"/></svg>
-</button>
 <div class="intro wrap">
 <a class="badge" href="#downloads"><span>v0.1.1</span> Desktop preview <svg><use href="#right"/></svg></a>
 <h1>Read papers.<br><em>Think deeper.</em></h1>
 <p>Highlight passages, sketch in the margins, and ask questions with page citations. Your library stays on your computer.</p>
-<div class="actions"><a href="#downloads" class="btn primary"><svg><use href="#download"/></svg>Download Digest</a><button class="btn" id="watch"><svg><use href="#play"/></svg>See how it works</button></div>
+<div class="actions"><a href="#downloads" class="btn primary"><svg><use href="#download"/></svg>Download Digest</a><button class="btn" id="watch"><svg><use href="#pages"/></svg>See how it works</button></div>
 <div class="meta">Free and open source <i></i> No account required</div>
 </div>
 <div id="tour" class="showcase wrap">
@@ -105,9 +102,6 @@
 <footer class="site-footer">
   <div class="meadow">
     <canvas id="kite-scene" width="1774" height="555" role="img" aria-label="A child runs through a meadow flying a kite made from a research paper."></canvas>
-    <button id="meadow-toggle" hidden aria-label="Pause background animation">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="m8 6 10 6-10 6z"/></svg>
-    </button>
   </div>
   <div class="footer-inner">
     <div class="footer-links">
