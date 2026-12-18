@@ -90,34 +90,93 @@ function selectOS(os){
 }
 const device=navigator.userAgentData?.platform||navigator.platform;
 selectOS(/Win/i.test(device)?"win32-x64":/Linux/i.test(device)&&!/Android/i.test(navigator.userAgent)?"linux-x64":"darwin-arm64");
-function sky(){
- const canvas=get("sky"),ctx=canvas.getContext("2d");
- const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
- canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
- let seed=17;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
- for(let i=0;i<w*.48;i++){
- const x=rand()*w,y=rand()*h,r=rand()**4*1.05+.27;
- ctx.fillStyle="rgba(165,199,255,"+(.1+rand()*.65)+")";ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();
- if(i%52===0){ctx.fillStyle="#a7caff88";ctx.fillRect(x-3,y-.5,6,1);ctx.fillRect(x-.5,y-3,1,6)}
- }
- const narrow=w<750;
- for(let side=0;side<2;side++){
- ctx.save();if(side){ctx.translate(w,0);ctx.scale(-1,1)}
- const glow=ctx.createRadialGradient(w*.12,h*.60,0,w*.12,h*.6,w*.4);
- glow.addColorStop(0,"rgba(35,105,255,.23)");glow.addColorStop(1,"rgba(5,45,175,0)");ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
- const span=w*.63;
- for(let i=0;i<64;i++){
- const t=i/63;
- const fade=ctx.createLinearGradient(0,0,span,0);
- const alpha=(.18+.5*Math.sin(t*Math.PI))*(narrow?.55:1);
- fade.addColorStop(0,"rgba(64,141,255,"+alpha+")");fade.addColorStop(.28,"rgba(50,116,255,"+alpha*.86+")");fade.addColorStop(.82,"rgba(58,112,255,0)");
- ctx.strokeStyle=fade;ctx.lineWidth=.75;ctx.beginPath();
- const start=(narrow?425:325)+(side?65:0);
- ctx.moveTo(-4,start+290*t);
- ctx.bezierCurveTo(span*.15,start-130+525*t,span*(.29+t*.14),start+310-130*t,span*.51,595+t*64);
- ctx.bezierCurveTo(span*.69,595+t*64+(595+t*64-(start+310-130*t))*.7,span*.83,500+200*t,span,600);ctx.stroke();
- }
- ctx.restore();
- }
+// Draw in page coordinates, then project each sheet onto the same 30° grid.
+function drawPapers() {
+  const canvas = get("papers");
+  const ctx = canvas.getContext("2d");
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const ratio = Math.min(devicePixelRatio, 2);
+  canvas.width = w * ratio;
+  canvas.height = h * ratio;
+  ctx.scale(ratio, ratio);
+  const slope = 1 / Math.sqrt(3);
+  const pitch = w < 700 ? 36 : 56;
+  const line = (x, y, u, v, color, width = 1) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(u, v);
+    ctx.lineWidth = width;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side < 0 ? 0 : w, 0);
+    ctx.scale(-side, 1);
+    const fade = ctx.createLinearGradient(0, 0, w * .46, 0);
+    fade.addColorStop(0, "#ffffff26");
+    fade.addColorStop(1, "#ffffff00");
+    for (let y = -w; y < h + w; y += pitch) {
+      for (const sign of [-1, 1]) line(0, y, w / 2, y + sign * w / 2 * slope, fade, .8);
+    }
+    for (let i = 1; i < 8; i++) {
+      const x = i * pitch / (2 * slope);
+      if (x > w * .32) break;
+      const y = -w + pitch * (Math.round((325 + w) / pitch) + (i % 3 - 1) * 3 + i / 2);
+      line(x - 4, y, x + 4, y, "#777");
+      line(x, y - 4, x, y + 4, "#777");
+    }
+    ctx.restore();
+  }
+  function stack(x, y, scale, graph, count) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    for (let n = count; n >= 0; --n) {
+      ctx.save();
+      ctx.translate(0, n * (graph ? 15 : 24));
+      ctx.transform(.866, graph ? -.5 : .5, graph ? .866 : -.866, .5, 0, 0);
+      ctx.translate(-74, -100);
+      const surface = ctx.createLinearGradient(0, 0, 148, 200);
+      surface.addColorStop(0, n ? "#121212" : "#252525");
+      surface.addColorStop(1, "#0d0d0d");
+      ctx.fillStyle = surface;
+      ctx.fillRect(0, 0, 148, 200);
+      ctx.strokeStyle = n ? "#555" : "#858585";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0, 0, 148, 200);
+      if (!n) {
+        line(16, 19, 96, 19, "#aaa", 4);
+        line(16, 28, 72, 28, "#777", 2);
+        line(16, 38, 132, 38, "#555");
+        for (const col of [16, 78]) {
+          for (let j = 0; j < 22; j++) {
+            if (graph && j < 12) continue;
+            const v = 48 + j * 6;
+            const len = j % 7 === 6 ? 30 : 54 - (j * 19 + col) % 7;
+            line(col, v, col + len, v, j % 7 ? "#595959" : "#999", j % 7 ? 1 : 2);
+          }
+        }
+        if (graph) {
+          for (let j = 0; j < 5; j++) line(17, 50 + 14*j, 131, 50 + 14*j, "#393939");
+          for (let i = 0; i < 110; i++) {
+            const f = t => 102 - 45 * Math.exp(-(((t - 68) / 23) ** 2));
+            line(19+i, f(i), 20+i, f(i+1), "#aaa", 1.4);
+          }
+          line(18, 48, 18, 106, "#777");
+          line(18, 106, 132, 106, "#777");
+        }
+        line(68, 188, 80, 188, "#666");
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  const size = Math.min(1.24, w / 1240);
+  if (w >= 900) {
+    const inset = Math.min(.14 * w, (w - 620) / 2 - 151 * size);
+    stack(inset, 294, size, false, 3);
+    stack(w - inset, 337, size, true, 4);
+  }
 }
-sky();let previous=innerWidth;addEventListener("resize",()=>{if(previous!==innerWidth){previous=innerWidth;sky()}});
+new ResizeObserver(drawPapers).observe(get("papers"));
