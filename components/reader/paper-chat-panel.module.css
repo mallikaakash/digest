@@ -125,3 +125,17 @@
   opacity: 0.55;
   cursor: not-allowed;
 }
+.messages {
+  display: block;
+}
+.messages article {
+  margin-bottom: 10px;
+}
+.messages .citationChip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+.composer button {
+  background: var(--action);
+}

@@ -4,7 +4,7 @@ Started: 2025-12-11
 
 ---
 
-2025-12-11 — Benchmarked Paper Breakdown landing page; wrote `docs/PAPER_BREAKDOWN_BENCHMARK.md` with OSS MVP/phasing for digest. Strengthened `.cursor/rules/git-commit-rhythm.mdc` (progress log + standing commit permission).
+2025-12-11 — Outlined the open-source MVP and delivery phases. Strengthened `.cursor/rules/git-commit-rhythm.mdc` (progress log + standing commit permission).
 
 2025-12-11 — Phase 0 complete: approved expanded self-hosted MVP (no billing). Wrote `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`; updated `AGENTS.md`. Generated `tasks/prd.json` (US-001–US-019); `factory/PHASE=execute`.
 

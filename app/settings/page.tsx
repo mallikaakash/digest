@@ -27,11 +27,10 @@ export default async function SettingsPage() {
       </header>
 
       <main className={styles.main}>
-        <h1>LLM settings</h1>
+        <h1>{initial.configured ? "Model settings" : "Welcome to Digest"}</h1>
         <p className={styles.lead}>
-          Configure chat and embedding models for ingest, search, and cited study flows. API keys
-          stay in environment variables; URLs and model names are stored in your local SQLite data
-          directory.
+          Start with <Link href="/library">your library</Link> or connect a model. Chat and search can
+          use different providers.
         </p>
         <SettingsForm initial={initial} />
       </main>

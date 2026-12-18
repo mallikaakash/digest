@@ -1,3 +1,4 @@
+import { endpoint } from "./types";
 import type { EmbeddingProviderKind, LlmProviderKind } from "@/lib/settings/types";
 
 import type { SettingsPatch } from "./store";
@@ -11,7 +12,12 @@ export function parseSettingsPatch(body: unknown): SettingsPatch | null {
 
   if ("llmProvider" in record) {
     const value = record.llmProvider;
-    if (value !== "openai_compatible" && value !== "ollama") {
+    if (
+      value !== "openai_compatible" &&
+      value !== "ollama" &&
+      value !== "anthropic" &&
+      value !== "disabled"
+    ) {
       return null;
     }
     patch.llmProvider = value satisfies LlmProviderKind;
@@ -25,17 +31,22 @@ export function parseSettingsPatch(body: unknown): SettingsPatch | null {
     patch.chatModel = value === null ? null : value.trim() || null;
   }
 
-  if ("chatBaseUrl" in record) {
-    const value = record.chatBaseUrl;
-    if (value !== null && typeof value !== "string") {
-      return null;
+  for (const key of ["chatBaseUrl", "embeddingBaseUrl"] as const) {
+    if (!(key in record)) continue;
+    const value = record[key];
+    if (value === null) {
+      patch[key] = null;
+      continue;
     }
-    patch.chatBaseUrl = value === null ? null : value.trim() || null;
+    if (typeof value !== "string") return null;
+    const url = endpoint(value);
+    if (!url) return null;
+    patch[key] = url;
   }
 
   if ("embeddingProvider" in record) {
     const value = record.embeddingProvider;
-    if (value !== "openai_compatible" && value !== "ollama") {
+    if (value !== "openai_compatible" && value !== "ollama" && value !== "local") {
       return null;
     }
     patch.embeddingProvider = value satisfies EmbeddingProviderKind;

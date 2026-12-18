@@ -1,3 +1,4 @@
+import { loopback } from "@/lib/settings/types";
 import type { EffectiveLlmSettings } from "@/lib/settings/effective";
 
 export class LlmNotConfiguredError extends Error {
@@ -13,15 +14,15 @@ export function requireChatLlmConfig(config: EffectiveLlmSettings): EffectiveLlm
   chatModel: string;
 } {
   if (!config.chatModel) {
-    throw new LlmNotConfiguredError(
-      "Chat model is not configured. Set chatModel via /api/v1/settings or OPENAI_CHAT_MODEL.",
-    );
+    throw new LlmNotConfiguredError("Chat model is not configured. Choose a chat model in Settings.");
   }
 
-  if (config.llmProvider === "openai_compatible" && !config.apiKey) {
-    throw new LlmNotConfiguredError(
-      "OpenAI-compatible chat requires OPENAI_API_KEY in the environment.",
-    );
+  if (
+    config.llmProvider !== "ollama" &&
+    !config.apiKey &&
+    !loopback(new URL(config.chatBaseUrl).hostname)
+  ) {
+    throw new LlmNotConfiguredError("Enter the chat API key in Settings.");
   }
 
   return { ...config, chatModel: config.chatModel };

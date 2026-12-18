@@ -1,0 +1,34 @@
+name: Build desktop downloads
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          npm_config_node_linker: hoisted
+      - run: pnpm lint
+      - if: runner.os == 'Linux'
+        run: pnpm test
+      - run: pnpm package:desktop
+      - run: node scripts/smoke-desktop.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Digest-${{ matrix.runner }}
+          path: dist/*
+          if-no-files-found: error

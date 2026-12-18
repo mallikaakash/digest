@@ -1,3 +1,4 @@
+import { adapters } from "./adapters";
 import type { EffectiveLlmSettings } from "@/lib/settings/effective";
 
 export type ChatMessage = {
@@ -55,50 +56,22 @@ export async function completeChatJson(
   messages: ChatMessage[],
   fetchImpl: typeof fetch = fetch,
 ): Promise<LlmChatResult> {
-  if (config.llmProvider === "ollama") {
-    const response = await fetchImpl(`${config.chatBaseUrl}/api/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        model: config.chatModel,
-        messages,
-        stream: false,
-        format: "json",
-      }),
-    });
-    if (!response.ok) {
-      throw new LlmCompletionError(`Ollama chat failed (${response.status})`, response.status);
-    }
-    const body = (await response.json()) as { message?: { content?: string } };
-    const raw = body.message?.content ?? "";
-    const parsed = parseAssistantJson(raw);
-    return { content: parsed.content, citedChunkIds: parsed.citedChunkIds };
-  }
-
-  const headers: HeadersInit = { "content-type": "application/json" };
-  if (config.apiKey) {
-    headers.Authorization = `Bearer ${config.apiKey}`;
-  }
-
-  const response = await fetchImpl(`${config.chatBaseUrl}/chat/completions`, {
+  if (config.llmProvider === "disabled") throw new LlmCompletionError("Choose a provider in Settings.");
+  const adapter = adapters[config.llmProvider];
+  const response = await fetchImpl(config.chatBaseUrl + adapter.path, {
     method: "POST",
-    headers,
-    body: JSON.stringify({
-      model: config.chatModel,
-      messages,
-      response_format: { type: "json_object" },
-      temperature: 0.2,
-    }),
+    redirect: "error",
+    signal: AbortSignal.timeout(120000),
+    headers: { "Content-Type": "application/json", ...adapter.headers(config.apiKey) },
+    body: JSON.stringify(adapter.body(config.chatModel, messages)),
   });
-
-  if (!response.ok) {
-    throw new LlmCompletionError(`Chat completion failed (${response.status})`, response.status);
-  }
-
-  const body = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const raw = body.choices?.[0]?.message?.content ?? "";
-  const parsed = parseAssistantJson(raw);
-  return { content: parsed.content, citedChunkIds: parsed.citedChunkIds };
+  if (!response.ok)
+    throw new LlmCompletionError(
+      "Chat request failed (" + response.status + "). Check your endpoint, model and key.",
+      response.status,
+    );
+  const raw = adapter.text(await response.json());
+  if (typeof raw !== "string" || !raw.trim())
+    throw new LlmCompletionError("Provider did not return a text answer.");
+  return parseAssistantJson(raw);
 }

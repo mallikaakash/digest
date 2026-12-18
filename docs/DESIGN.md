@@ -1,6 +1,6 @@
 # Design system — digest
 
-**Aesthetic direction:** Dark, research-focused “night sky” marketing shell; calm, high-contrast **reader** UI (Paper Breakdown–inspired, not a pixel clone). Open-source credibility: no fake metrics, no pricing theater.
+**Aesthetic direction:** Dark, research-focused “night sky” marketing shell; calm, high-contrast **reader** UI. Open-source credibility: no fake metrics, no pricing theater.
 
 **Skills:** `anti-slop-design`, `design-taste-frontend`, `ui-ux-pro-max` before new UI.
 

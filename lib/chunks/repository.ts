@@ -102,9 +102,7 @@ export function listChunksForPaper(paperId: string, limit?: number): ChunkRecord
       ? "SELECT * FROM chunks WHERE paper_id = ? LIMIT ?"
       : "SELECT * FROM chunks WHERE paper_id = ?";
   const rows = (
-    limit !== undefined
-      ? db.prepare(sql).all(paperId, limit)
-      : db.prepare(sql).all(paperId)
+    limit !== undefined ? db.prepare(sql).all(paperId, limit) : db.prepare(sql).all(paperId)
   ) as ChunkRow[];
   return rows.map(mapRow);
 }
@@ -199,4 +197,10 @@ export function searchChunksByVector(
   const hydrated = hydrateVectorHits(db, hits);
   hydrated.sort((left, right) => left.distance - right.distance);
   return hydrated;
+}
+export function listPageChunks(paperId: string, page: number): ChunkRecord[] {
+  const rows = getSqliteDb()
+    .prepare("SELECT * FROM chunks WHERE paper_id=? AND page=? ORDER BY rowid LIMIT 8")
+    .all(paperId, page) as ChunkRow[];
+  return rows.map(mapRow);
 }

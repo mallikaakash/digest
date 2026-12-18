@@ -1,10 +1,6 @@
 import { getDb } from "@/db";
 
-import {
-  SETTINGS_ROW_ID,
-  type EmbeddingProviderKind,
-  type LlmProviderKind,
-} from "./types";
+import { SETTINGS_ROW_ID, type EmbeddingProviderKind, type LlmProviderKind } from "./types";
 
 export type SettingsRow = {
   id: string;
@@ -12,6 +8,7 @@ export type SettingsRow = {
   chatModel: string | null;
   chatBaseUrl: string | null;
   embeddingProvider: EmbeddingProviderKind | null;
+  embeddingBaseUrl: string | null;
   embeddingModel: string | null;
   updatedAt: string;
 };
@@ -21,6 +18,7 @@ export type SettingsPatch = {
   chatModel?: string | null;
   chatBaseUrl?: string | null;
   embeddingProvider?: EmbeddingProviderKind;
+  embeddingBaseUrl?: string | null;
   embeddingModel?: string | null;
 };
 
@@ -30,15 +28,18 @@ type SettingsSqlRow = {
   chat_model: string | null;
   chat_base_url: string | null;
   embedding_provider: string | null;
+  embedding_base_url: string | null;
   embedding_model: string | null;
   updated_at: string;
 };
 
 function normalizeLlmProvider(value: string): LlmProviderKind {
+  if (value === "anthropic" || value === "disabled") return value;
   return value === "ollama" ? "ollama" : "openai_compatible";
 }
 
 function normalizeEmbeddingProvider(value: string | null): EmbeddingProviderKind | null {
+  if (value === "local") return value;
   if (!value) {
     return null;
   }
@@ -53,11 +54,12 @@ function mapRow(row: SettingsSqlRow): SettingsRow {
     chatBaseUrl: row.chat_base_url,
     embeddingProvider: normalizeEmbeddingProvider(row.embedding_provider),
     embeddingModel: row.embedding_model,
+    embeddingBaseUrl: row.embedding_base_url,
     updatedAt: row.updated_at,
   };
 }
 
-const SELECT_SETTINGS = `SELECT id, llm_provider, chat_model, chat_base_url, embedding_provider, embedding_model, updated_at
+const SELECT_SETTINGS = `SELECT id, llm_provider, chat_model, chat_base_url, embedding_provider, embedding_model, embedding_base_url, updated_at
   FROM settings WHERE id = ?`;
 
 export async function getSettingsRow(): Promise<SettingsRow | null> {
@@ -70,42 +72,27 @@ export async function patchSettingsRow(patch: SettingsPatch): Promise<SettingsRo
   const db = getDb();
   const existing = await getSettingsRow();
 
-  const llmProvider = patch.llmProvider ?? existing?.llmProvider ?? "openai_compatible";
+  const llmProvider = patch.llmProvider ?? existing?.llmProvider ?? "disabled";
   const chatModel = patch.chatModel !== undefined ? patch.chatModel : (existing?.chatModel ?? null);
   const chatBaseUrl =
     patch.chatBaseUrl !== undefined ? patch.chatBaseUrl : (existing?.chatBaseUrl ?? null);
-  const embeddingProvider =
-    patch.embeddingProvider ?? existing?.embeddingProvider ?? "openai_compatible";
+  const embeddingProvider = patch.embeddingProvider ?? existing?.embeddingProvider ?? "local";
   const embeddingModel =
     patch.embeddingModel !== undefined ? patch.embeddingModel : (existing?.embeddingModel ?? null);
 
-  if (existing) {
-    db.prepare(
-      `UPDATE settings SET llm_provider = ?, chat_model = ?, chat_base_url = ?,
-        embedding_provider = ?, embedding_model = ?, updated_at = datetime('now')
-       WHERE id = ?`,
-    ).run(
-      llmProvider,
-      chatModel,
-      chatBaseUrl,
-      embeddingProvider,
-      embeddingModel,
-      SETTINGS_ROW_ID,
-    );
-  } else {
-    db.prepare(
-      `INSERT INTO settings
-        (id, llm_provider, chat_model, chat_base_url, embedding_provider, embedding_model)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(
-      SETTINGS_ROW_ID,
-      llmProvider,
-      chatModel,
-      chatBaseUrl,
-      embeddingProvider,
-      embeddingModel,
-    );
-  }
+  const embeddingBaseUrl =
+    patch.embeddingBaseUrl === undefined ? (existing?.embeddingBaseUrl ?? null) : patch.embeddingBaseUrl;
+  db.prepare(
+    "INSERT OR REPLACE INTO settings(id,llm_provider,chat_model,chat_base_url,embedding_provider,embedding_model,embedding_base_url) VALUES(?,?,?,?,?,?,?)",
+  ).run(
+    SETTINGS_ROW_ID,
+    llmProvider,
+    chatModel,
+    chatBaseUrl,
+    embeddingProvider,
+    embeddingModel,
+    embeddingBaseUrl,
+  );
 
   const updated = await getSettingsRow();
   if (!updated) {

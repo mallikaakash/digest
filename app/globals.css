@@ -34,12 +34,65 @@ a {
 }
 
 code {
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.9em;
+}
+:root {
+  --action: #225ec5;
+  --soft: #93c5fd;
+  --danger: #fca5a5;
+  --paper: #fff;
+  --ink: #172135;
+  --highlight: #facc15;
+  --desk: #202126;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  accent-color: var(--accent);
+}
+button,
+select,
+input:not([type="checkbox"], [type="radio"], [type="color"]),
+textarea {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  padding: 8px 12px;
+  border-radius: 7px;
+  min-width: 0;
+}
+button,
+select {
+  font-size: 14px;
+  cursor: pointer;
+}
+button:enabled:hover,
+button[aria-pressed="true"] {
+  color: var(--soft);
+  border-color: var(--accent);
+}
+button.primary {
+  background: var(--action);
+  color: white;
+  border-color: var(--action);
+  font-weight: 600;
+}
+button.primary:enabled:hover {
+  background: var(--accent);
+  color: white;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--soft);
+  outline-offset: 2px;
+}
+[role="alert"] {
+  color: var(--danger);
+  overflow-wrap: anywhere;
 }

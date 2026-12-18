@@ -25,7 +25,7 @@ const FEATURES = [
   },
   {
     title: "Self-hosted by default",
-    body: "Your papers stay on your machine. Bring your own model key or use Ollama.",
+    body: "Read offline or connect a local model or hosted AI provider.",
   },
 ];
 
@@ -45,17 +45,16 @@ export default function HomePage() {
           <div className={styles.heroInner}>
             <p className={styles.eyebrow}>Open-source · self-hosted</p>
             <h1>
-              Read research with{" "}
-              <span className={styles.highlight}>cited</span> AI — on your machine.
+              Read research with <span className={styles.highlight}>cited</span> AI — on your machine.
             </h1>
             <p className={styles.lead}>
-              Import arXiv papers or PDFs, ingest them locally, and study with grounded chat,
-              goals, and quizzes. No accounts and no payment flows in this app.
+              Import arXiv papers or PDFs, ingest them locally, and study with grounded chat, goals, and
+              quizzes. No accounts and no payment flows in this app.
             </p>
             <div className={styles.chips} aria-label="Highlights">
               <span className={styles.chipAccent}>Grounded answers</span>
               <span className={styles.chip}>Your library only</span>
-              <span className={styles.chip}>BYOK or Ollama</span>
+              <span className={styles.chip}>Optional AI</span>
             </div>
             <div className={styles.heroCtas}>
               <Link href="/library" className={styles.ctaPrimary} data-testid="landing-primary-cta">
@@ -72,9 +71,9 @@ export default function HomePage() {
           <div className={styles.sectionInner}>
             <h2>The reading stack is broken for speed readers</h2>
             <p>
-              Papers are long, prerequisites are uneven, and skimming without verification wastes
-              time. digest keeps the PDF as source of truth while AI explains claims with citations
-              you can click back into the document.
+              Papers are long, prerequisites are uneven, and skimming without verification wastes time.
+              digest keeps the PDF as source of truth while AI explains claims with citations you can
+              click back into the document.
             </p>
           </div>
         </section>

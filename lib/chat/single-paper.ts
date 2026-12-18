@@ -1,3 +1,4 @@
+import { listPageChunks } from "@/lib/chunks/repository";
 import { retrieveChunksForPaper } from "@/lib/chat/retrieve-chunks";
 import { findPaperById } from "@/lib/papers/repository";
 import type { ChatAssistantMessage, ChatCitation } from "@/lib/chat/types";
@@ -14,6 +15,7 @@ export async function runSinglePaperChat(
   paperId: string,
   userMessage: string,
   fetchImpl?: typeof fetch,
+  sourcePage?: number,
 ): Promise<SinglePaperChatResult> {
   const trimmed = userMessage.trim();
   if (!trimmed) {
@@ -29,7 +31,9 @@ export async function runSinglePaperChat(
   }
 
   const config = requireChatLlmConfig(await getEffectiveLlmSettings());
-  const retrieved = await retrieveChunksForPaper(paperId, trimmed);
+  const retrieved = sourcePage
+    ? listPageChunks(paperId, sourcePage)
+    : await retrieveChunksForPaper(paperId, trimmed);
   if (retrieved.length === 0) {
     return {
       ok: true,
@@ -70,6 +74,7 @@ If unsure, say so briefly and cite the closest chunks you used.`;
       ? llm.citedChunkIds.filter((id) => byId.has(id))
       : retrieved.slice(0, 2).map((chunk) => chunk.id);
 
+  if (!citedIds.length) throw new Error("No valid source returned");
   const citations: ChatCitation[] = citedIds.map((chunkId) => {
     const chunk = byId.get(chunkId)!;
     return {

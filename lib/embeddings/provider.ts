@@ -1,3 +1,5 @@
+import { termVector } from "./local";
+import { loopback } from "@/lib/settings/types";
 import { CHUNK_EMBEDDING_DIMENSIONS } from "@/lib/chunks/constants";
 import { fitEmbeddingDimensions } from "@/lib/embeddings/fit-dimensions";
 import { getEffectiveEmbeddingSettings } from "@/lib/settings/effective";
@@ -42,13 +44,13 @@ export function createDeterministicEmbeddingProvider(): EmbeddingProvider {
   };
 }
 
-function createOpenAiEmbeddingProvider(config: EffectiveEmbeddingSettings): EmbeddingProvider {
+function createOpenAiEmbeddingProvider(
+  config: EffectiveEmbeddingSettings,
+  fetchImpl: typeof fetch,
+): EmbeddingProvider {
   const apiKey = config.apiKey;
-  if (!apiKey) {
-    throw new EmbeddingProviderError(
-      "OPENAI_API_KEY is not set for embedding generation",
-      "not_configured",
-    );
+  if (!apiKey && !loopback(new URL(config.embeddingBaseUrl).hostname)) {
+    throw new EmbeddingProviderError("Enter an embedding API key in Settings", "not_configured");
   }
 
   return {
@@ -58,10 +60,11 @@ function createOpenAiEmbeddingProvider(config: EffectiveEmbeddingSettings): Embe
       }
       let response: Response;
       try {
-        response = await fetch(`${config.embeddingBaseUrl}/embeddings`, {
+        response = await fetchImpl(`${config.embeddingBaseUrl}/embeddings`, {
           method: "POST",
+          redirect: "error",
           headers: {
-            Authorization: `Bearer ${apiKey}`,
+            ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}),
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ model: config.embeddingModel, input: texts }),
@@ -81,7 +84,7 @@ function createOpenAiEmbeddingProvider(config: EffectiveEmbeddingSettings): Embe
       const payload = (await response.json()) as {
         data?: Array<{ embedding: number[] }>;
       };
-      const embeddings = payload.data?.map((row) => fitEmbeddingDimensions(row.embedding)) ?? [];
+      const embeddings = payload.data?.map((row) => validate(row.embedding)) ?? [];
       if (embeddings.length !== texts.length) {
         throw new EmbeddingProviderError("Embedding response size mismatch", "request_failed");
       }
@@ -105,7 +108,11 @@ function createOllamaEmbeddingProvider(
         try {
           response = await fetchImpl(`${config.embeddingBaseUrl}/api/embed`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            redirect: "error",
+            headers: {
+              "Content-Type": "application/json",
+              ...(config.apiKey ? { Authorization: "Bearer " + config.apiKey } : {}),
+            },
             body: JSON.stringify({ model: config.embeddingModel, input: text }),
             signal: AbortSignal.timeout(60_000),
           });
@@ -126,7 +133,7 @@ function createOllamaEmbeddingProvider(
         if (!vector || !Array.isArray(vector)) {
           throw new EmbeddingProviderError("Ollama embedding response invalid", "request_failed");
         }
-        embeddings.push(fitEmbeddingDimensions(vector));
+        embeddings.push(validate(vector));
       }
       return embeddings;
     },
@@ -147,21 +154,17 @@ export async function resolveEmbeddingProvider(
     return createOllamaEmbeddingProvider(config, fetchImpl);
   }
 
-  if (config.apiKey) {
-    return createOpenAiEmbeddingProvider(config);
-  }
-
-  if (mode === "auto" && process.env.NODE_ENV === "test") {
-    return createDeterministicEmbeddingProvider();
-  }
-
-  throw new EmbeddingProviderError(
-    "No embedding provider configured. Set OPENAI_API_KEY, configure Ollama embeddings in settings, or set EMBEDDING_PROVIDER=deterministic",
-    "not_configured",
-  );
+  if (config.embeddingProvider === "local")
+    return { embedDocuments: async (texts) => texts.map(termVector) };
+  return createOpenAiEmbeddingProvider(config, fetchImpl);
 }
 
 /** @deprecated Use resolveEmbeddingProvider — kept as async alias for call sites. */
 export async function getEmbeddingProvider(): Promise<EmbeddingProvider> {
   return resolveEmbeddingProvider();
+}
+function validate(vector: number[]) {
+  if (!Array.isArray(vector) || !vector.length || !vector.every(Number.isFinite))
+    throw new EmbeddingProviderError("Invalid embedding response", "request_failed");
+  return fitEmbeddingDimensions(vector);
 }

@@ -81,3 +81,18 @@
   font-size: 0.9rem;
   color: var(--fg);
 }
+.fieldset {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+}
+.actions {
+  align-items: center;
+}
+.actions a {
+  color: var(--soft);
+}
+.actions button:first-child {
+  background: var(--action);
+}

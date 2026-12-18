@@ -65,6 +65,19 @@ describe("POST /api/v1/papers/:id/chat", () => {
     expect(body.error.code).toBe("llm_not_configured");
   });
 
+  it("does not use another page to explain a selection", async () => {
+    const paperId = await seedReadyPaperFromFixture("Selected text", FIXTURE_PDF);
+    createdIds.push(paperId);
+    const response = await POST(
+      new Request("http://localhost", {
+        method: "POST",
+        body: JSON.stringify({ message: "Explain the selection", sourcePage: 2 }),
+      }),
+      { params: Promise.resolve({ id: paperId }) },
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).citations).toEqual([]);
+  });
   it("returns assistant message with citations grounded in chunk text", async () => {
     const paperId = await seedReadyPaperFromFixture("Chat API test paper", FIXTURE_PDF);
     createdIds.push(paperId);

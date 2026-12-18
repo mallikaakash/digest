@@ -1,20 +1,116 @@
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
-  gap: 1rem;
-  height: calc(100vh - 7.5rem);
-  min-height: 24rem;
+  grid-template-columns: minmax(0, 1fr) 7px min(var(--side), 46vw);
+  height: calc(100dvh - 54px);
+  min-height: 420px;
 }
-
-.pdfColumn {
+.workspace[data-hidden="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+}
+.pdfColumn,
+.side:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
+}
+.bar,
+.side nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.bar small {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bar button,
+.side nav button,
+.pane article button {
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.bar select {
+  max-width: 50%;
+  padding: 4px;
+}
+.side nav button {
+  flex: 1;
+}
+.side p {
+  font-size: 14px;
+  color: var(--muted);
+  padding: 0 10px;
+}
+.pane {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.pane:not(:nth-of-type(1)) {
+  padding: 14px;
+}
+.pane article,
+.pane fieldset {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  margin: 14px 0;
+  padding: 12px;
   min-width: 0;
 }
-
-@media (max-width: 900px) {
+.pane label {
+  display: block;
+  padding: 7px 0;
+  cursor: pointer;
+}
+.pane button + button {
+  margin-left: 4px;
+}
+.workspace .resize:not([hidden]) {
+  appearance: none;
+  background: var(--border);
+  cursor: col-resize;
+  border: none;
+  width: 7px;
+  padding: 0;
+  height: 100%;
+  margin: 0;
+  touch-action: none;
+}
+.resize::-webkit-slider-thumb {
+  appearance: none;
+}
+.resize:hover {
+  background: var(--accent) !important;
+}
+@media (max-width: 800px) {
   .workspace {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(20rem, 1fr) minmax(16rem, 0.9fr);
+    display: block;
     height: auto;
+  }
+  .pdfColumn {
+    height: 75dvh;
+    min-height: 410px;
+  }
+  .workspace[data-hidden="true"] .pdfColumn {
+    height: calc(100dvh - 54px);
+  }
+  .side {
+    height: 70dvh;
+  }
+  .workspace .resize:not([hidden]) {
+    display: none;
+  }
+  .bar {
+    flex-wrap: wrap;
+  }
+  .bar small {
+    display: none;
   }
 }

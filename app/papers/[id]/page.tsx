@@ -1,50 +1,55 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-
 import { ReaderWorkspace } from "@/components/reader/reader-workspace";
-import { IngestBadge } from "@/components/library/ingest-badge";
-import { findPaperById } from "@/lib/papers/repository";
-
+import { findPapersByIds } from "@/lib/papers/repository";
+import { getSessionPaperIds } from "@/lib/chat/sessions";
+import { getDb } from "@/db";
+import type { Mark } from "@/lib/annotations";
+import type { ChatCitation } from "@/lib/chat/types";
 import styles from "./reader.module.css";
-
 export const dynamic = "force-dynamic";
-
-type PageProps = { params: Promise<{ id: string }> };
-
-export default async function PaperReaderPage({ params }: PageProps) {
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ session?: string }> };
+export default async function PaperReaderPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const paper = findPaperById(id);
-
-  if (!paper) {
-    notFound();
-  }
-
-  const canRenderPdf = paper.ingestStatus === "ready";
-
+  const { session } = await searchParams;
+  const ids = typeof session === "string" && session ? await getSessionPaperIds(session) : [id];
+  if (!ids?.includes(id)) notFound();
+  const db = getDb();
+  const papers = findPapersByIds(ids).map((p) => {
+    const rows = db
+      .prepare("SELECT body FROM annotations WHERE paper_id=? ORDER BY rowid")
+      .all(p.id) as { body: string }[];
+    return {
+      id: p.id,
+      title: p.title,
+      status: p.ingestStatus,
+      marks: rows.map((r) => JSON.parse(r.body) as Mark),
+    };
+  });
+  if (!papers.length) notFound();
+  const rows = session
+    ? (db
+        .prepare("SELECT role,content,citations FROM messages WHERE thread_id=? ORDER BY rowid")
+        .all(session) as { role: "user" | "assistant"; content: string; citations: string }[])
+    : [];
+  const history = rows.map((r) => ({ ...r, citations: JSON.parse(r.citations) as ChatCitation[] }));
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <div className={styles.headerMain}>
-          <Link href="/library" className={styles.back}>
-            ← Library
-          </Link>
-          <h1 className={styles.title}>{paper.title}</h1>
-        </div>
-        <IngestBadge status={paper.ingestStatus} />
+        <Link href="/library" className={styles.back}>
+          ← Library
+        </Link>
+        <h1 className={styles.title}>{session ? "Compare papers" : papers[0].title}</h1>
+        <Link href="/settings">Settings</Link>
       </header>
       <main className={styles.main}>
-        {canRenderPdf ? (
-          <ReaderWorkspace
-            paperId={paper.id}
-            fileUrl={`/api/v1/papers/${paper.id}/file`}
-            chatEnabled
-          />
-        ) : (
-          <p className={styles.notice}>
-            PDF will appear after ingest completes. Run{" "}
-            <code>POST /api/v1/papers/{paper.id}/ingest</code>.
-          </p>
-        )}
+        <ReaderWorkspace
+          key={session || id}
+          papers={papers}
+          initial={id}
+          session={session}
+          history={history}
+        />
       </main>
     </div>
   );

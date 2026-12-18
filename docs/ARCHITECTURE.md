@@ -7,7 +7,7 @@
 
 | Layer | Choice | Notes |
 |-------|--------|-------|
-| Runtime | Node.js 20 LTS | Matches Next.js 15 |
+| Runtime | Node.js 22.13+ | Matches Next.js 15 |
 | App framework | Next.js 15 (App Router) | UI + Route Handlers for API |
 | Language | TypeScript 5.x strict | No `any` without documented exception |
 | Package manager | pnpm 9+ | Workspace root |
@@ -17,8 +17,8 @@
 | **SQL access** | Migrations in repo | Thin repositories or Drizzle-on-SQLite; **no Postgres / pgvector** in target state |
 | PDF render | pdf.js (client) | Viewer only |
 | PDF text extract | `unpdf` / pdfjs server | Page numbers required for cites |
-| **Embeddings** | Ollama embedding API or OpenAI-compatible `/embeddings` | Configured alongside chat in settings |
-| **LLM** | Ollama `/api/chat` (default) + OpenAI-compatible `/chat/completions` | JSON response with `content` + `citedChunkIds` |
+| **Embeddings** | Local word vectors, Ollama embedding API or OpenAI-compatible `/embeddings` | Configured alongside chat in settings |
+| **LLM** | Off by default, with Anthropic Messages, Ollama and OpenAI-compatible adapters | JSON response with `content` + `citedChunkIds` |
 | Auth | **None (v1)** | Optional `INSTANCE_SECRET` on mutating routes |
 | Hosting target | **Local Node process** | `pnpm dev` / `pnpm start`; optional homelab with same layout |
 | Billing | None | — |
@@ -102,20 +102,17 @@ UI maps `chunkId` → PDF highlight or sidebar quote. Multi-paper chats add `pap
 | GET/PATCH | `/api/v1/settings` | LLM + embedding config |
 | POST | `/api/v1/settings/test` | Reachability for chat provider; extend to embedding probe |
 
-## LLM configuration (target UX)
+## Model configuration
 
-1. On load, server probes `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434`). If up, pre-select Ollama and suggest installed models.  
-2. Settings stores: `llmProvider`, `chatModel`, `chatBaseUrl`, **`embeddingModel`**, **`embeddingProvider`** (may mirror chat provider).  
-3. **Test connection** validates chat endpoint; **embedding test** runs a single-token embed when story US-025 ships.  
-4. BYOK: `OPENAI_API_KEY` in env **or** `data/secrets.json` (implementation story); never returned from GET settings.  
+The desktop launcher opens Settings on first run. The built-in signed word-frequency index requires no model. Chat is optional. Provider settings live in SQLite, with separate endpoints for chat and embeddings. The server reads credentials from an endpoint-bound local file or the explicitly configured environment endpoint. Settings responses expose only configuration flags.
 
-Implementation today (pre-migration): Postgres settings row + env-only keys; migration stories retarget storage without changing GET/PATCH JSON shape where possible.
+Chat transport adapters live in `lib/llm/adapters.ts`. Each adapter builds headers, a path and a request body and extracts the text response. The study features share a JSON parser and citation handling. Embedding providers implement `embedDocuments` in `lib/embeddings/provider.ts`. Reindex when switching embedding spaces.
 
 ## Ingest pipeline
 
 ```text
 PDF bytes → text extraction (per page) → section heuristic → chunk (~800 tokens)
-→ embed batch (Ollama or OpenAI-compatible) → insert chunks + vectors → paper.ingestStatus = ready
+→ compute local term vectors or request embeddings → insert chunks + vectors → paper.ingestStatus = ready
 ```
 
 arXiv path: resolve PDF URL → download to data `papers/{id}.pdf` → same pipeline.

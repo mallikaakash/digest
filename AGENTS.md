@@ -4,13 +4,13 @@ Open-source, local-first paper study tool. PRD approved 2025-12-11 (local SQLite
 
 ## Stack
 
-- **Runtime:** Node.js 20 LTS  
+- **Runtime:** Node.js 22.13+
 - **Framework:** Next.js 15 (App Router), TypeScript strict  
 - **Database:** SQLite under `DIGEST_DATA_DIR` + **sqlite-vec**  
 - **Auth:** None v1; optional `INSTANCE_SECRET` for mutating routes  
 - **Package manager:** pnpm (required)  
 - **Run:** `pnpm dev` — **no Docker**  
-- **LLM:** Ollama default; OpenAI-compatible BYOK — configure at `/settings`  
+- **LLM:** Offline first, optional model adapters — configure at `/settings`
 - **Deploy:** local / self-host single process; **no billing**  
 
 ## Structure
@@ -52,5 +52,4 @@ Verify runs without Docker.
 
 ## Product reference
 
-- Benchmark: `docs/PAPER_BREAKDOWN_BENCHMARK.md`  
 - PRD: `docs/PRD.md`  

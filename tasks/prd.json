@@ -441,7 +441,7 @@
     {
       "id": "BL-001",
       "title": "CLI + MCP server for papers in workspace",
-      "notes": "Paper Breakdown parity for coding agents"
+      "notes": "Allow coding agents to study the local library"
     },
     {
       "id": "BL-002",

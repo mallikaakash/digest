@@ -1,3 +1,5 @@
+import { completeChatJson } from "@/lib/llm/complete-chat";
+import { requireChatLlmConfig } from "@/lib/llm/config";
 import type { EffectiveEmbeddingSettings, EffectiveLlmSettings } from "./effective";
 import { resolveEmbeddingProvider } from "@/lib/embeddings/provider";
 import { EmbeddingProviderError } from "@/lib/embeddings/provider";
@@ -26,6 +28,19 @@ export async function testLlmConnection(
   config: EffectiveLlmSettings,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; detail: string }> {
+  if (config.llmProvider === "disabled") return { ok: true, detail: "Chat off" };
+  if (config.chatModel) {
+    try {
+      await completeChatJson(
+        requireChatLlmConfig(config),
+        [{ role: "user", content: 'Reply with JSON {"content":"OK","citedChunkIds":[]}' }],
+        fetchImpl,
+      );
+      return { ok: true, detail: "Model responded" };
+    } catch (e) {
+      throw new LlmConnectionError(e instanceof Error ? e.message : "Could not reach provider");
+    }
+  }
   if (config.llmProvider === "ollama") {
     const url = `${config.chatBaseUrl}/api/tags`;
     const res = await fetchImpl(url, { method: "GET" });
@@ -35,59 +50,15 @@ export async function testLlmConnection(
     return { ok: true, detail: "Ollama responded on /api/tags" };
   }
 
-  const url = `${config.chatBaseUrl}/models`;
-  const headers: HeadersInit = {};
-  if (config.apiKey) {
-    headers.Authorization = `Bearer ${config.apiKey}`;
-  }
-  const res = await fetchImpl(url, { method: "GET", headers });
-  if (!res.ok) {
-    throw new LlmConnectionError(
-      `OpenAI-compatible models request failed (${res.status})`,
-      res.status,
-    );
-  }
-  return { ok: true, detail: "OpenAI-compatible API responded on /models" };
+  throw new LlmConnectionError("Choose a chat model");
 }
 
 export async function testEmbeddingConnection(
   config: EffectiveEmbeddingSettings,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; detail: string }> {
-  if (config.embeddingProvider === "ollama") {
-    const res = await fetchImpl(`${config.embeddingBaseUrl}/api/embed`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: config.embeddingModel, input: "digest probe" }),
-    });
-    if (!res.ok) {
-      throw new EmbeddingConnectionError(
-        `Ollama embed request failed (${res.status})`,
-        res.status,
-      );
-    }
-    return { ok: true, detail: "Ollama responded on /api/embed" };
-  }
-
-  if (!config.apiKey) {
-    throw new EmbeddingConnectionError("OPENAI_API_KEY is not set for embeddings");
-  }
-
-  const res = await fetchImpl(`${config.embeddingBaseUrl}/embeddings`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ model: config.embeddingModel, input: "digest probe" }),
-  });
-  if (!res.ok) {
-    throw new EmbeddingConnectionError(
-      `OpenAI-compatible embeddings request failed (${res.status})`,
-      res.status,
-    );
-  }
-  return { ok: true, detail: "OpenAI-compatible API responded on /embeddings" };
+  if (config.embeddingProvider === "local") return { ok: true, detail: "Local word index" };
+  return testEmbeddingViaProvider(fetchImpl);
 }
 
 export async function testEmbeddingViaProvider(

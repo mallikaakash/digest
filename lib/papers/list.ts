@@ -16,6 +16,6 @@ export async function listPapersForLibrary(): Promise<LibraryPaper[]> {
     arxivId: paper.arxivId,
     ingestStatus: paper.ingestStatus,
     source: paper.source,
-    updatedAt: new Date(paper.updatedAt),
+    updatedAt: new Date(paper.updatedAt.replace(" ", "T") + "Z"),
   }));
 }

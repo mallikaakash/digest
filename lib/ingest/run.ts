@@ -1,3 +1,4 @@
+import { getDb } from "@/db";
 import fs from "node:fs/promises";
 
 import { deleteChunksForPaper, insertChunks } from "@/lib/chunks/repository";
@@ -9,9 +10,7 @@ import { resolvePaperPdfAbsolutePath } from "@/lib/storage/papers";
 
 const EMBED_BATCH_SIZE = 32;
 
-export type IngestResult =
-  | { status: "ready"; chunkCount: number }
-  | { status: "failed"; error: string };
+export type IngestResult = { status: "ready"; chunkCount: number } | { status: "failed"; error: string };
 
 async function embedInBatches(texts: string[]): Promise<number[][]> {
   const provider = await getEmbeddingProvider();
@@ -46,25 +45,25 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
       });
     }
 
-    deleteChunksForPaper(paperId);
-
     const embeddings = await embedInBatches(drafts.map((draft) => draft.content));
     if (embeddings.length !== drafts.length) {
       throw new Error("Embedding count mismatch");
     }
 
-    insertChunks(
-      drafts.map((draft, index) => ({
-        paperId,
-        content: draft.content,
-        section: draft.section,
-        page: draft.page,
-        embedding: embeddings[index],
-      })),
-    );
+    getDb().transaction(() => {
+      deleteChunksForPaper(paperId);
+      insertChunks(
+        drafts.map((draft, index) => ({
+          paperId,
+          content: draft.content,
+          section: draft.section,
+          page: draft.page,
+          embedding: embeddings[index],
+        })),
+      );
 
-    updatePaper(paperId, { ingestStatus: "ready", ingestError: null });
-
+      updatePaper(paperId, { ingestStatus: "ready", ingestError: null });
+    })();
     return { status: "ready", chunkCount: drafts.length };
   } catch (err) {
     const message =
@@ -75,7 +74,7 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
           : "Unknown ingest error";
 
     updatePaper(paperId, {
-      ingestStatus: "failed",
+      ingestStatus: paper.ingestStatus === "ready" ? "ready" : "failed",
       ingestError: message,
     });
 

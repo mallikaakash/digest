@@ -74,11 +74,13 @@ export async function searchLibrary(query: string): Promise<LibrarySearchResult[
     const provider = await getEmbeddingProvider();
     const [queryEmbedding] = await provider.embedDocuments([query]);
     const vectorRows = searchChunksByVector(queryEmbedding, { limit: 30 });
-    vectorHits = vectorRows.map((row) => ({
-      paperId: row.paperId,
-      content: makeSnippet(row.content, query),
-      score: Math.max(0, 1 - row.distance),
-    }));
+    vectorHits = vectorRows
+      .filter((row) => row.distance < Math.SQRT2 - 0.001)
+      .map((row) => ({
+        paperId: row.paperId,
+        content: makeSnippet(row.content, query),
+        score: Math.max(0, 1 - (row.distance * row.distance) / 2),
+      }));
   } catch (err) {
     if (!(err instanceof EmbeddingProviderError)) {
       throw err;

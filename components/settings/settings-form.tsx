@@ -1,213 +1,298 @@
 "use client";
-
 import { useState } from "react";
+import Link from "next/link";
+import type { getSettingsResponseBody } from "@/lib/settings/effective";
+import type { LlmProviderKind, EmbeddingProviderKind } from "@/lib/settings/types";
+import { localFetch } from "@/components/api";
+import s from "./settings-form.module.css";
 
-import styles from "./settings-form.module.css";
-
-type SettingsPayload = {
-  llmProvider: "openai_compatible" | "ollama";
-  chatModel: string | null;
-  chatBaseUrl: string;
-  embeddingProvider: "openai_compatible" | "ollama";
-  embeddingModel: string;
-  apiKeyConfigured: boolean;
-  apiKeySource: "env" | "none";
-  ollamaDetected: boolean;
-};
-
-type Props = {
-  initial: SettingsPayload;
-};
-
-export function SettingsForm({ initial }: Props) {
-  const [llmProvider, setLlmProvider] = useState(initial.llmProvider);
-  const [chatModel, setChatModel] = useState(initial.chatModel ?? "");
-  const [chatBaseUrl, setChatBaseUrl] = useState(initial.chatBaseUrl);
-  const [embeddingProvider, setEmbeddingProvider] = useState(initial.embeddingProvider);
-  const [embeddingModel, setEmbeddingModel] = useState(initial.embeddingModel);
-  const [apiKeyConfigured, setApiKeyConfigured] = useState(initial.apiKeyConfigured);
-  const [message, setMessage] = useState<string | null>(null);
+type Settings = Awaited<ReturnType<typeof getSettingsResponseBody>>;
+type Preset = { name: string; kind: LlmProviderKind; url: string; model: string };
+const presets: Preset[] = [
+  { name: "Reading only", kind: "disabled", url: "", model: "" },
+  { name: "OpenAI", kind: "openai_compatible", url: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  {
+    name: "OpenRouter",
+    kind: "openai_compatible",
+    url: "https://openrouter.ai/api/v1",
+    model: "openai/gpt-4o-mini",
+  },
+  { name: "Anthropic", kind: "anthropic", url: "https://api.anthropic.com/v1", model: "" },
+  { name: "Ollama", kind: "ollama", url: "http://127.0.0.1:11434", model: "llama3.2" },
+  { name: "LM Studio", kind: "openai_compatible", url: "http://127.0.0.1:1234/v1", model: "" },
+  { name: "Custom OpenAI-compatible", kind: "openai_compatible", url: "", model: "" },
+];
+function presetFor(data: Settings) {
+  return (
+    presets.find(
+      (p) =>
+        p.kind === data.llmProvider && (p.url === data.chatBaseUrl || p.kind !== "openai_compatible"),
+    ) ?? presets[presets.length - 1]
+  );
+}
+function credentials(key: string, clear: boolean) {
+  return key.trim() || (clear ? null : undefined);
+}
+export function SettingsForm({ initial }: { initial: Settings }) {
+  const [saved, setSaved] = useState(initial);
+  const [preset, choose] = useState(presetFor(initial));
+  const [url, setUrl] = useState(initial.chatBaseUrl);
+  const [model, setModel] = useState(initial.chatModel || "");
+  const [embedding, setEmbedding] = useState(initial.embeddingProvider);
+  const [base, setBase] = useState(initial.embeddingBaseUrl);
+  const [embedModel, setEmbedModel] = useState(initial.embeddingModel);
+  const [key, setKey] = useState("");
+  const [embedKey, setEmbedKey] = useState("");
+  const [clear, remove] = useState(false);
+  const [clearEmbed, removeEmbed] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  function applyProvider(kind: SettingsPayload["llmProvider"]) {
-    setLlmProvider(kind);
-    setEmbeddingProvider(kind);
-    if (kind === "ollama") {
-      if (!chatBaseUrl || chatBaseUrl.includes("openai.com")) {
-        setChatBaseUrl("http://127.0.0.1:11434");
-      }
-      if (!embeddingModel || embeddingModel.includes("embedding-3")) {
-        setEmbeddingModel("nomic-embed-text");
-      }
-    }
-  }
-
-  async function save() {
+  const [message, status] = useState("");
+  const [error, fail] = useState("");
+  const off = preset.kind === "disabled";
+  const local = embedding === "local";
+  const hasKey = saved.apiKeyConfigured && url === saved.chatBaseUrl;
+  const hasEmbed = saved.embeddingKeyConfigured && base === saved.embeddingBaseUrl;
+  async function save(test: boolean) {
     setBusy(true);
-    setMessage(null);
+    status("");
+    fail("");
     try {
-      const res = await fetch("/api/v1/settings", {
+      const response = await localFetch("/api/v1/settings", {
         method: "PATCH",
-        headers: { "content-type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          llmProvider,
-          chatModel: chatModel.trim() || null,
-          chatBaseUrl: chatBaseUrl.trim() || null,
-          embeddingProvider,
-          embeddingModel: embeddingModel.trim() || null,
+          llmProvider: preset.kind,
+          chatModel: off ? null : model.trim(),
+          chatBaseUrl: off ? null : url.trim(),
+          chatApiKey: credentials(key, clear || off || url !== saved.chatBaseUrl),
+          embeddingProvider: embedding,
+          embeddingBaseUrl: local ? null : base.trim(),
+          embeddingModel: local ? null : embedModel.trim(),
+          embeddingApiKey: credentials(embedKey, clearEmbed || local || base !== saved.embeddingBaseUrl),
         }),
       });
-      const body = (await res.json()) as SettingsPayload & { error?: { message: string } };
-      if (!res.ok) {
-        setMessage(body.error?.message ?? "Save failed");
-        return;
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error?.message || "Save failed");
+      setSaved(data);
+      setKey("");
+      setEmbedKey("");
+      remove(false);
+      removeEmbed(false);
+      setUrl(data.chatBaseUrl);
+      setBase(data.embeddingBaseUrl);
+      status("Saved locally.");
+      if (test) {
+        status("Saved. Testing both connections…");
+        const res = await localFetch("/api/v1/settings/test", { method: "POST" });
+        const body = await res.json();
+        status("Settings saved.");
+        if (!res.ok)
+          throw Error(
+            [body.chat?.error, body.embedding?.error].filter(Boolean).join(" · ") ||
+              "Check the provider settings.",
+          );
+        status("Connected. " + body.detail);
       }
-      setLlmProvider(body.llmProvider);
-      setChatModel(body.chatModel ?? "");
-      setChatBaseUrl(body.chatBaseUrl);
-      setEmbeddingProvider(body.embeddingProvider);
-      setEmbeddingModel(body.embeddingModel);
-      setApiKeyConfigured(body.apiKeyConfigured);
-      setMessage("Settings saved.");
-    } catch {
-      setMessage("Save failed");
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Unable to save settings.");
     } finally {
       setBusy(false);
     }
   }
-
-  async function testConnection() {
-    setBusy(true);
-    setMessage(null);
-    try {
-      const res = await fetch("/api/v1/settings/test", { method: "POST" });
-      const body = (await res.json()) as {
-        ok?: boolean;
-        detail?: string;
-        chat?: { ok: boolean; detail?: string; error?: string };
-        embedding?: { ok: boolean; detail?: string; error?: string };
-        error?: { message: string };
-      };
-      if (!res.ok) {
-        const parts = [
-          body.chat?.error ? `Chat: ${body.chat.error}` : null,
-          body.embedding?.error ? `Embeddings: ${body.embedding.error}` : null,
-        ].filter(Boolean);
-        setMessage(parts.join(" · ") || body.error?.message || "Connection test failed");
-        return;
-      }
-      setMessage(
-        body.detail ??
-          `Chat: ${body.chat?.detail ?? "ok"}; Embeddings: ${body.embedding?.detail ?? "ok"}`,
-      );
-    } catch {
-      setMessage("Connection test failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <form
-      className={styles.form}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
+      className={s.form}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save((e.nativeEvent as SubmitEvent).submitter?.id === "test");
       }}
     >
-      <fieldset className={styles.fieldset}>
-        <legend>Provider</legend>
-        <p className={styles.hint}>
-          Choose one stack for chat and embeddings.{" "}
-          {initial.ollamaDetected ? "Ollama was detected on this machine." : null}
-        </p>
-        <label className={styles.field}>
-          <span>Mode</span>
+      <fieldset disabled={busy} className={s.fieldset}>
+        <legend>Chat and study tools</legend>
+        <label className={s.field}>
+          Provider
           <select
-            value={llmProvider}
-            onChange={(event) =>
-              applyProvider(event.target.value as SettingsPayload["llmProvider"])
-            }
-            data-testid="settings-provider"
+            value={preset.name}
+            onChange={(e) => {
+              const p = presets.find((p) => p.name === e.target.value)!;
+              choose(p);
+              setKey("");
+              remove(false);
+              setUrl(p.url);
+              setModel(p.model);
+              status("");
+              fail("");
+            }}
           >
-            <option value="openai_compatible">OpenAI-compatible (BYOK)</option>
-            <option value="ollama">Ollama (local)</option>
+            {presets.map((p) => (
+              <option key={p.name}>{p.name}</option>
+            ))}
           </select>
         </label>
-      </fieldset>
-
-      <label className={styles.field}>
-        <span>Chat model</span>
-        <input
-          type="text"
-          value={chatModel}
-          onChange={(event) => setChatModel(event.target.value)}
-          placeholder={llmProvider === "ollama" ? "llama3.2" : "gpt-4o-mini"}
-          data-testid="settings-chat-model"
-        />
-      </label>
-
-      <label className={styles.field}>
-        <span>Chat base URL</span>
-        <input
-          type="url"
-          value={chatBaseUrl}
-          onChange={(event) => setChatBaseUrl(event.target.value)}
-          placeholder={
-            llmProvider === "ollama" ? "http://127.0.0.1:11434" : "https://api.openai.com/v1"
-          }
-          data-testid="settings-base-url"
-        />
-      </label>
-
-      <label className={styles.field}>
-        <span>Embedding model</span>
-        <input
-          type="text"
-          value={embeddingModel}
-          onChange={(event) => setEmbeddingModel(event.target.value)}
-          placeholder={
-            embeddingProvider === "ollama" ? "nomic-embed-text" : "text-embedding-3-small"
-          }
-          data-testid="settings-embedding-model"
-        />
-      </label>
-
-      <input type="hidden" name="embeddingProvider" value={embeddingProvider} />
-
-      <p className={styles.hint} data-testid="settings-api-key-hint">
-        {llmProvider === "openai_compatible" ? (
-          <>
-            API key:{" "}
-            {apiKeyConfigured
-              ? "loaded from OPENAI_API_KEY (not stored in the database)"
-              : "set OPENAI_API_KEY in the environment for chat and embeddings"}
-          </>
+        {off ? (
+          <p className={s.hint}>
+            Import, search, draw and annotate without a model. Choose a provider later for explanations,
+            chat and quizzes.
+          </p>
         ) : (
-          <>Ollama mode uses your local daemon; no API key is stored in the database.</>
+          <>
+            <label className={s.field}>
+              Chat model
+              <input
+                required
+                pattern=".*\S.*"
+                value={model}
+                placeholder="Model ID from your provider"
+                onChange={(e) => setModel(e.target.value)}
+              />
+            </label>
+            <label className={s.field}>
+              Chat base URL
+              <input
+                type="url"
+                required
+                value={url}
+                placeholder="https://example.org/v1"
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setKey("");
+                }}
+              />
+            </label>
+            <label className={s.field}>
+              Chat API key
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                placeholder={
+                  hasKey && !clear ? "Configured · leave blank to keep" : "Optional for local servers"
+                }
+              />
+            </label>
+            {hasKey && saved.apiKeySource === "local" && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={clear}
+                  onChange={(e) => {
+                    remove(e.target.checked);
+                    setKey("");
+                  }}
+                />{" "}
+                Remove saved key
+              </label>
+            )}
+            <p className={s.hint}>
+              Questions and relevant passages go to this endpoint. Remote requests may cost money.
+            </p>
+          </>
         )}
+      </fieldset>
+      <fieldset disabled={busy} className={s.fieldset}>
+        <legend>Library indexing</legend>
+        <label className={s.field}>
+          Search method
+          <select
+            value={embedding}
+            onChange={(e) => {
+              const kind = e.target.value as EmbeddingProviderKind;
+              setEmbedding(kind);
+              setEmbedKey("");
+              removeEmbed(false);
+              setBase(
+                kind === "ollama"
+                  ? "http://127.0.0.1:11434"
+                  : kind === "local"
+                    ? ""
+                    : "https://api.openai.com/v1",
+              );
+              setEmbedModel(
+                kind === "ollama"
+                  ? "nomic-embed-text"
+                  : kind === "local"
+                    ? ""
+                    : "text-embedding-3-small",
+              );
+            }}
+          >
+            <option value="local">Built-in word search · offline</option>
+            <option value="openai_compatible">OpenAI-compatible embeddings</option>
+            <option value="ollama">Ollama embeddings</option>
+          </select>
+        </label>
+        {!local && (
+          <>
+            <label className={s.field}>
+              Embedding model
+              <input required value={embedModel} onChange={(e) => setEmbedModel(e.target.value)} />
+            </label>
+            <label className={s.field}>
+              Embedding base URL
+              <input
+                required
+                type="url"
+                value={base}
+                onChange={(e) => {
+                  setBase(e.target.value);
+                  setEmbedKey("");
+                }}
+              />
+            </label>
+            <label className={s.field}>
+              Embedding API key
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={embedKey}
+                onChange={(e) => setEmbedKey(e.target.value)}
+                placeholder={
+                  hasEmbed && !clearEmbed
+                    ? "Configured · leave blank to keep"
+                    : "Optional for local servers"
+                }
+              />
+            </label>
+            {hasEmbed && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={clearEmbed}
+                  onChange={(e) => {
+                    removeEmbed(e.target.checked);
+                    setEmbedKey("");
+                  }}
+                />{" "}
+                Remove saved embedding key
+              </label>
+            )}
+            <p className={s.hint}>
+              Indexing sends the paper text to this endpoint. Use a provider that supports embeddings.
+            </p>
+          </>
+        )}
+        <p className={s.hint}>
+          After changing the search method or model, reindex existing papers in the library.
+        </p>
+      </fieldset>
+      <p className={s.hint}>
+        Keys entered here are saved in a local, unencrypted secrets file. Only enter keys for endpoints
+        you trust. Changing endpoints clears the saved key for that service.
       </p>
-
-      <div className={styles.actions}>
-        <button type="submit" disabled={busy} data-testid="settings-save">
+      <div className={s.actions}>
+        <button disabled={busy} type="submit">
           Save
         </button>
-        <button
-          type="button"
-          className={styles.secondary}
-          disabled={busy}
-          onClick={() => void testConnection()}
-          data-testid="settings-test"
-        >
-          Test connection
-        </button>
+        {(!off || !local) && (
+          <button disabled={busy} className={s.secondary} id="test" type="submit">
+            Save and test
+          </button>
+        )}
+        <Link href="/library">Open library →</Link>
       </div>
-
-      {message ? (
-        <p className={styles.status} role="status" data-testid="settings-status">
-          {message}
-        </p>
-      ) : null}
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert">{error}</p>}
     </form>
   );
 }

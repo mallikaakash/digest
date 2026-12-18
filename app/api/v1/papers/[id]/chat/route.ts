@@ -44,7 +44,13 @@ export async function POST(request: Request, context: RouteContext) {
   }
 
   try {
-    const result = await runSinglePaperChat(id, message);
+    const sourcePage = (json as { sourcePage?: unknown }).sourcePage;
+    if (
+      sourcePage !== undefined &&
+      (typeof sourcePage !== "number" || !Number.isSafeInteger(sourcePage) || sourcePage < 1)
+    )
+      return apiError(400, "invalid_page", "Invalid source page");
+    const result = await runSinglePaperChat(id, message, undefined, sourcePage);
     if (!result.ok) {
       if (result.reason === "paper_not_found") {
         return apiError(404, "paper_not_found", "Paper not found");

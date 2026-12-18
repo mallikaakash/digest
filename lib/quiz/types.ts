@@ -7,6 +7,7 @@ export type QuizQuestionInput = {
 };
 
 export type QuizQuestionPublic = {
+  citation?: import("@/lib/chat/types").ChatCitation;
   id: string;
   prompt: string;
   choices: string[];

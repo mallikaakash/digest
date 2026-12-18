@@ -15,10 +15,6 @@ export async function lookupPaperPdfFile(paperId: string): Promise<PaperFileLook
     return { status: "not_found" };
   }
 
-  if (paper.ingestStatus !== "ready") {
-    return { status: "no_file" };
-  }
-
   const absolutePath = resolvePaperPdfAbsolutePath(paper.filePath, paper.id);
   try {
     await fs.access(absolutePath);

@@ -30,6 +30,15 @@ export function rejectUnauthorizedMutation(request: Request): Response | null {
     return null;
   }
 
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      if (new URL(origin).host !== (request.headers.get("host") || new URL(request.url).host))
+        return apiError(403, "origin", "Cross-origin writes are disabled");
+    } catch {
+      return apiError(403, "origin", "Invalid origin");
+    }
+  }
   const secret = process.env.INSTANCE_SECRET;
   if (!secret) {
     return null;

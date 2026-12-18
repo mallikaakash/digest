@@ -1,12 +1,13 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useState, useEffect, useRef } from "react";
 
 import type { ChatCitation } from "@/lib/chat/types";
 
+import { localFetch } from "@/components/api";
 import styles from "./paper-chat-panel.module.css";
 
-type ChatMessage = {
+export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   citations?: ChatCitation[];
@@ -14,16 +15,39 @@ type ChatMessage = {
 
 type PaperChatPanelProps = {
   paperId: string;
+  prompt?: { text: string };
+  session?: string;
+  papers: { id: string; title: string }[];
+  history: ChatMessage[];
   enabled: boolean;
   onCitationClick: (citation: ChatCitation) => void;
 };
 
-export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function PaperChatPanel({
+  paperId,
+  enabled,
+  onCitationClick,
+  prompt,
+  session,
+  papers,
+  history,
+}: PaperChatPanelProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>(history);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const input = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (prompt) {
+      setDraft(prompt.text);
+      input.current?.focus();
+    }
+  }, [prompt]);
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [messages, sending]);
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
@@ -37,11 +61,14 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
     setDraft("");
 
     try {
-      const response = await fetch(`/api/v1/papers/${paperId}/chat`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: text }),
-      });
+      const response = await localFetch(
+        session ? `/api/v1/chat/sessions/${session}/messages` : `/api/v1/papers/${paperId}/chat`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: text }),
+        },
+      );
       const body = (await response.json()) as {
         content?: string;
         citations?: ChatCitation[];
@@ -49,6 +76,7 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
       };
 
       if (!response.ok) {
+        setDraft(text);
         setError(body.error?.message ?? "Chat request failed");
         return;
       }
@@ -62,6 +90,7 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
         },
       ]);
     } catch {
+      setDraft(text);
       setError("Chat request failed");
     } finally {
       setSending(false);
@@ -71,11 +100,17 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
   return (
     <section className={styles.panel} aria-label="Paper chat" data-testid="paper-chat-panel">
       <header className={styles.header}>
-        <h2>Study chat</h2>
-        <p>Answers cite passages from this PDF.</p>
+        <h2>{session ? "Compare papers" : "Study chat"}</h2>
+        {session &&
+          papers.map((p, i) => (
+            <p key={p.id}>
+              {i + 1}. {p.title}
+            </p>
+          ))}
+        <p>Check AI answers against the cited passages.</p>
       </header>
 
-      <div className={styles.messages} data-testid="chat-message-list">
+      <div ref={log} className={styles.messages} data-testid="chat-message-list">
         {messages.length === 0 ? (
           <p className={styles.empty}>Ask a question about methods, claims, or definitions.</p>
         ) : (
@@ -91,11 +126,17 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
                   {message.citations.map((citation) => (
                     <button
                       key={citation.chunkId}
+                      title={citation.quote}
                       type="button"
                       className={styles.citationChip}
                       data-testid="citation-chip"
                       onClick={() => onCitationClick(citation)}
                     >
+                      {session && (
+                        <strong>
+                          Paper {papers.findIndex((p) => p.id === citation.paperId) + 1} ·{" "}
+                        </strong>
+                      )}
                       {citation.page ? `p.${citation.page}` : "cite"} · {citation.quote.slice(0, 72)}
                     </button>
                   ))}
@@ -106,6 +147,7 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
         )}
       </div>
 
+      {sending && <p role="status">Reading passages…</p>}
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -114,14 +156,32 @@ export function PaperChatPanel({ paperId, enabled, onCitationClick }: PaperChatP
 
       <form className={styles.composer} onSubmit={sendMessage}>
         <textarea
+          ref={input}
+          aria-label="Ask a question"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          placeholder={enabled ? "Ask about this paper…" : "Ingest must finish before chat"}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          placeholder={
+            enabled
+              ? session
+                ? "Ask across these papers…"
+                : "Ask about this paper…"
+              : "Ingest must finish before chat"
+          }
           disabled={!enabled || sending}
           rows={3}
           data-testid="chat-composer-input"
         />
-        <button type="submit" disabled={!enabled || sending || draft.trim().length === 0} data-testid="chat-send">
+        <button
+          type="submit"
+          disabled={!enabled || sending || draft.trim().length === 0}
+          data-testid="chat-send"
+        >
           Send
         </button>
       </form>

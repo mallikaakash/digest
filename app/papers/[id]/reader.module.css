@@ -49,3 +49,25 @@
   border-radius: 10px;
   padding: 1rem;
 }
+.header {
+  height: 54px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.header a {
+  white-space: nowrap;
+  margin: 0;
+  text-decoration: none;
+}
+.title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 550;
+}
+.main {
+  padding: 0;
+  min-width: 0;
+}
+.shell {
+  display: block;
+}

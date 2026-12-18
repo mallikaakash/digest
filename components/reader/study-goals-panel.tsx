@@ -1,5 +1,6 @@
 "use client";
 
+import { localFetch } from "@/components/api";
 import { useCallback, useEffect, useState } from "react";
 
 import type { StudyGoalDto } from "@/lib/study-goals/types";
@@ -17,7 +18,7 @@ export function StudyGoalsPanel({ paperId, enabled }: Props) {
   const [message, setMessage] = useState<string | null>(null);
 
   const loadGoals = useCallback(async () => {
-    const response = await fetch(`/api/v1/papers/${paperId}/goals`);
+    const response = await localFetch(`/api/v1/papers/${paperId}/goals`);
     if (!response.ok) {
       return;
     }
@@ -36,7 +37,7 @@ export function StudyGoalsPanel({ paperId, enabled }: Props) {
     setLoading(true);
     setMessage(null);
     try {
-      const response = await fetch(`/api/v1/papers/${paperId}/goals/generate`, { method: "POST" });
+      const response = await localFetch(`/api/v1/papers/${paperId}/goals/generate`, { method: "POST" });
       const body = (await response.json()) as {
         goals?: StudyGoalDto[];
         error?: { message: string };
@@ -55,7 +56,7 @@ export function StudyGoalsPanel({ paperId, enabled }: Props) {
   }
 
   async function toggleGoal(goal: StudyGoalDto, completed: boolean) {
-    const response = await fetch(`/api/v1/goals/${goal.id}`, {
+    const response = await localFetch(`/api/v1/goals/${goal.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ completed }),
@@ -103,7 +104,9 @@ export function StudyGoalsPanel({ paperId, enabled }: Props) {
                 />
                 <span>
                   <strong>{goal.title}</strong>
-                  {goal.description ? <span className={styles.description}>{goal.description}</span> : null}
+                  {goal.description ? (
+                    <span className={styles.description}>{goal.description}</span>
+                  ) : null}
                 </span>
               </label>
             </li>

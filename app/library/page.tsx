@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { IngestBadge } from "@/components/library/ingest-badge";
+import { Library } from "./library";
 import { listPapersForLibrary } from "@/lib/papers/list";
 
 import styles from "./library.module.css";
@@ -25,44 +25,7 @@ export default async function LibraryPage() {
       </header>
 
       <main className={styles.main}>
-        <div className={styles.titleRow}>
-          <h1>Library</h1>
-          <span className={styles.count}>
-            {papers.length} paper{papers.length === 1 ? "" : "s"}
-          </span>
-        </div>
-
-        {papers.length === 0 ? (
-          <div className={styles.empty}>
-            <p>
-              <strong>No papers yet.</strong> Import via API:{" "}
-              <code>POST /api/v1/papers</code> with an arXiv ID or PDF upload.
-            </p>
-          </div>
-        ) : (
-          <div className={styles.grid}>
-            {papers.map((paper) => (
-              <Link
-                key={paper.id}
-                href={`/papers/${paper.id}`}
-                className={styles.card}
-                data-testid={`paper-card-${paper.id}`}
-              >
-                <div className={styles.cardHeader}>
-                  <IngestBadge status={paper.ingestStatus} />
-                  <span className={styles.meta}>{paper.source}</span>
-                </div>
-                <h2 className={styles.cardTitle} data-testid="paper-card-title">
-                  {paper.title}
-                </h2>
-                <div className={styles.meta}>
-                  {paper.arxivId ? <span>arXiv:{paper.arxivId}</span> : null}
-                  <span>Updated {paper.updatedAt.toLocaleString()}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
+        <Library papers={papers} />
       </main>
     </div>
   );

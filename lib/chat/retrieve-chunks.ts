@@ -1,7 +1,4 @@
-import {
-  searchChunksByKeyword,
-  searchChunksByVector,
-} from "@/lib/chunks/repository";
+import { searchChunksByKeyword, searchChunksByVector } from "@/lib/chunks/repository";
 import { getEmbeddingProvider } from "@/lib/embeddings/provider";
 
 export type RetrievedChunk = {
@@ -36,7 +33,7 @@ export async function retrieveChunksForPaper(
   const vectorRows = searchChunksByVector(queryEmbedding, { paperId, limit });
 
   for (const row of vectorRows) {
-    const score = Math.max(0, 1 - row.distance);
+    const score = Math.max(0, 1 - (row.distance * row.distance) / 2);
     const existing = scored.get(row.id);
     if (!existing || score > existing.score) {
       scored.set(row.id, {

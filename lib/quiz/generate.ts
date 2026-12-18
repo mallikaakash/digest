@@ -45,11 +45,15 @@ function parseQuizJson(raw: string): ParsedQuestion[] | null {
         continue;
       }
       const correctIndex = question.correctIndex;
-      if (typeof correctIndex !== "number" || correctIndex < 0 || correctIndex > 3) {
+      if (
+        typeof correctIndex !== "number" ||
+        !Number.isInteger(correctIndex) ||
+        correctIndex < 0 ||
+        correctIndex > 3
+      ) {
         continue;
       }
-      const explanation =
-        typeof question.explanation === "string" ? question.explanation.trim() : "";
+      const explanation = typeof question.explanation === "string" ? question.explanation.trim() : "";
       if (!explanation) {
         continue;
       }
@@ -68,27 +72,6 @@ function parseQuizJson(raw: string): ParsedQuestion[] | null {
   }
 }
 
-function fallbackQuestionsFromChunks(
-  chunkRows: Array<{ id: string; content: string }>,
-): ParsedQuestion[] {
-  return chunkRows.slice(0, 5).map((row, index) => {
-    const snippet = row.content.slice(0, 80).trim();
-    const choices = [
-      snippet,
-      "Unrelated methodology detail",
-      "A generic literature survey claim",
-      "None of the above",
-    ];
-    return {
-      prompt: `Which choice best matches chunk ${index + 1} from this paper?`,
-      choices,
-      correctIndex: 0,
-      explanation: `The correct answer quotes the chunk: ${snippet}`,
-      chunkId: row.id,
-    };
-  });
-}
-
 export async function generateQuizForPaper(
   paperId: string,
   fetchImpl?: typeof fetch,
@@ -104,6 +87,8 @@ export async function generateQuizForPaper(
   const chunkRows = listChunksForPaper(paperId, 8).map((row) => ({
     id: row.id,
     content: row.content,
+    page: row.page,
+    section: row.section,
   }));
 
   if (chunkRows.length === 0) {
@@ -119,7 +104,7 @@ export async function generateQuizForPaper(
     {
       role: "system",
       content:
-        'Create multiple-choice quiz questions from paper chunks. Respond JSON only: {"questions":[{"prompt":"...","choices":["A","B","C","D"],"correctIndex":0,"explanation":"why the answer is correct and others are not","chunkId":"uuid"}]}. Each question must have exactly 4 choices and non-empty explanation.',
+        'Create multiple-choice quiz questions from paper chunks. Respond JSON only: {"questions":[{"prompt":"...","choices":["A","B","C","D"],"correctIndex":0,"explanation":"why the answer is correct and others are not","chunkId":"uuid"}]}. Copy the exact chunkId from the passage supporting each answer. Each question must have exactly 4 choices and non-empty explanation.',
     },
     {
       role: "user",
@@ -130,14 +115,39 @@ export async function generateQuizForPaper(
   const completion = await completeChatJson(config, messages, fetchImpl);
   const parsed = parseQuizJson(completion.content);
 
-  let questions = parsed ?? [];
-  if (questions.length < 3) {
-    questions = fallbackQuestionsFromChunks(chunkRows);
-  }
+  const questions = parsed ?? [];
+
   if (questions.length < 3) {
     throw new Error("Could not produce at least 3 quiz questions");
   }
 
-  const stored = await replaceQuizForPaper(paperId, questions.slice(0, 8));
-  return { ok: true, quiz: stored };
+  const items = questions.slice(0, 8);
+  const sources = items.map(
+    (q) =>
+      chunkRows.find((c) => c.id === q.chunkId) ?? (chunkRows.length === 1 ? chunkRows[0] : undefined),
+  );
+  if (sources.some((c) => !c)) throw new Error("Missing quiz source");
+  const stored = await replaceQuizForPaper(
+    paperId,
+    items.map((q, i) => ({ ...q, chunkId: sources[i]!.id })),
+  );
+  return {
+    ok: true,
+    quiz: {
+      ...stored,
+      questions: stored.questions.map((q, i) => {
+        const c = sources[i]!;
+        return {
+          ...q,
+          citation: {
+            paperId,
+            chunkId: c.id,
+            quote: c.content.slice(0, 160),
+            page: c.page,
+            section: c.section,
+          },
+        };
+      }),
+    },
+  };
 }

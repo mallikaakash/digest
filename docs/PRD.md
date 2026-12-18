@@ -14,7 +14,7 @@
 | Drizzle + Postgres migrations | **SQL migrations** on SQLite (implementation may use Drizzle SQLite or a thin repo layer) |
 | `docker compose up` + `DATABASE_URL` | **`pnpm dev`** only; `DIGEST_DATA_DIR` (default `./data`) |
 | Embeddings mostly OpenAI / deterministic | **Ollama embeddings first-class**; OpenAI-compatible optional (BYOK) |
-| LLM split across `.env` + `/settings` | **One guided setup** at `/settings` (detect Ollama, test chat + embeddings) |
+| LLM split across `.env` + `/settings` | **One guided setup** at `/settings` (choose a provider or stay offline) |
 
 **UI, API shapes (`/api/v1/*`), and citation contract are unchanged.** Postgres/Docker code may remain until migration stories land; new work follows this PRD.
 
@@ -22,7 +22,7 @@
 
 ### Problem
 
-ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing context, and no one to ask force a choice between giving up quickly or spending hours on prerequisites. Hosted tools like [Paper Breakdown](https://paperbreakdown.com/landing-page) show demand for grounded AI study, but couple that value to proprietary corpora, models, and subscriptions.
+ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing context, and no one to ask force a choice between giving up quickly or spending hours on prerequisites. Readers need a personal library with verifiable answers and control over their data.
 
 ### Primary user
 
@@ -36,9 +36,9 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 
 ## Goals
 
-- Ship a credible **local-first** Paper Breakdown–class experience without accounts or payments.
+- Ship a credible **local-first** paper study experience without accounts or payments.
 - Every assistant answer in scope links to **verifiable citations** (chunk + quote + page/section).
-- **One-step LLM setup** for the common case: Ollama running locally (chat + embeddings) with test connection in UI.
+- **Optional model setup** with independent chat and indexing choices.
 - Support **OpenAI-compatible APIs** (BYOK) as an alternative in the same settings flow.
 - **No Docker** in the documented or verify path; app starts with `pnpm install && pnpm dev`.
 - Document arXiv/PDF **license and terms** respect in README and UI copy.
@@ -87,7 +87,7 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 
 - **Actor:** Reader  
 - **Preconditions:** App running  
-- **Steps:** Open `/settings` → choose **Ollama** (default if reachable) or **OpenAI-compatible** → pick chat + embedding models → **Test** → Save  
+- **Steps:** Open `/settings` → choose a local or remote provider → pick chat + embedding models → **Test** → Save
 - **Outcome:** Chat, goals, quiz, ingest embeddings all use the configured provider; secrets for BYOK live in env or local data config (never committed)  
 
 ### 3. Add a paper (arXiv)
@@ -152,7 +152,7 @@ ML and CS readers cannot keep up with arXiv-scale output. Long PDFs, missing con
 ## Integrations
 
 - **arXiv API** — metadata and PDF download (user-triggered per paper).  
-- **LLM providers** — **Ollama** (default local path: chat + embeddings); OpenAI-compatible HTTP (BYOK).  
+- **LLM providers** — optional Anthropic, OpenAI-compatible and Ollama adapters.
 - **No** payment, email, or analytics vendors in v1.  
 
 ## MVP acceptance (demo script)
