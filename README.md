@@ -4,9 +4,11 @@ Read research papers, highlight passages and sketch in the margins. Search your 
 
 ## Desktop preview
 
-Extract the package for your laptop. Open **Digest.app** on macOS, **Start Digest.cmd** on Windows, or **Start Digest.sh** on Linux. The launcher opens a browser tab on your own computer. The runtime, PDF viewer, SQLite and local search are included. The preview does not include model weights.
+[Download Digest](https://digest-paper-reader.vercel.app/#downloads) and open the installer for your computer. Choose the PKG for your Mac chip, the Windows x64 EXE or the Linux amd64 DEB for Ubuntu 22.04+ and Debian 12+. Apple may block this unnotarized preview and Windows may warn about the unsigned installer.
 
-Choose **Reading only** and **Save**, then **Open library**. You can change this any time. For optional AI, choose a preset or enter your own endpoint. See the [download and release guide](docs/DISTRIBUTION.md) for platform status, storage locations and how to build the archives.
+Launch Digest from the applications menu. The library opens in your default browser on your computer. Import a local PDF with indexing enabled to search selectable text across papers. Reading, annotations and word search work offline. Image-only scans need OCR before indexing. Fetching papers from arXiv needs internet.
+
+The runtime, PDF viewer, SQLite and local search are included. For chat and quizzes, connect a local model or a hosted provider in **Settings**. Model weights are separate. See the [release guide](docs/DISTRIBUTION.md) for storage locations and build instructions.
 
 ## Run from source
 

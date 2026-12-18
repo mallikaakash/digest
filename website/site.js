@@ -34,7 +34,7 @@ viewer.onkeydown=e=>{if(["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDef
 viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
 show(index);
 
-const osNames={darwin:"macOS",win32:"Windows",linux:"Linux",source:"Source"};
+const osNames={"darwin-arm64":"Mac · Apple silicon","darwin-x64":"Mac · Intel","win32-x64":"Windows","linux-x64":"Linux",source:"Source"};
 const releases=window.digestDownloads||[];
 const osKeys=Object.keys(osNames);
 const selectors=osKeys.map(os=>{
@@ -43,12 +43,20 @@ const selectors=osKeys.map(os=>{
 function selectOS(os){
  selectors.forEach((b,n)=>b.setAttribute("aria-pressed",osKeys[n]===os));
  const info=get("download-info");
- const native=releases.find(r=>r.target.startsWith(os+"-"));
+ const native=releases.find(r=>os!=="source" && r.target===os);
  const release=native||releases.find(r=>r.target==="source");
  const source=!native;
- const label=native?osNames[os]+" · "+(native.target.endsWith("arm64")?"Apple silicon":"x64"):"Source code";
- const note=source?(os==="source"?"Build and run Digest on your own machine.":"The "+osNames[os]+" desktop package is not available yet. You can run Digest from source with Node.js 22.13+ and pnpm 9.15.4."):(os==="darwin"?"For Macs with an M-series chip. This preview is not notarized by Apple and macOS may block it. On an Intel Mac, choose Source.":"Includes the runtime and offline search tools.");
- get("install").textContent=source?"Extract the source ZIP and open a terminal inside the Digest folder. Use the commands below, then open the local address printed in the terminal.":os==="darwin"?"Unzip the download, move Digest.app to Applications and open it. Digest runs locally in your browser. If macOS blocks the preview, choose Source above.":os==="win32"?"Extract the ZIP, then double-click Start Digest.cmd. Keep the terminal open while you read.":"Extract the archive and run Start Digest.sh. Keep the terminal open while you read.";
+ const mac=os.startsWith("darwin");
+ const windows=os==="win32-x64";
+ const label=native?osNames[os]:"Source code";
+ const note=source?(os==="source"?"Build and run Digest on your own machine.":"This installer is unavailable. The source build requires Node.js 22.13+ and pnpm 9.15.4."):
+ mac?"Check About This Mac for your chip. This preview is not notarized and macOS may block installation.":
+ windows?"For 64-bit Windows. This preview is unsigned and SmartScreen may display a warning.":
+ "For Ubuntu 22.04+, Debian 12+ and compatible x86-64 desktops with a DEB installer.";
+ get("install").textContent=source?"Extract the ZIP and open a terminal in the Digest folder. Run these commands and open the local address shown.":
+ mac?"Open the PKG, follow the installer and open Digest from Applications. The library opens in your browser.":
+ windows?"Run the EXE and choose Open Digest when setup finishes. Reopen it from the Start menu. Keep the console open while reading.":
+ "Open the DEB in your software installer and click Install. Launch Digest from Applications and keep its terminal open while reading.";
  document.querySelector("li pre")?.remove();
  if(source){
  const pre=document.createElement("pre");pre.textContent="corepack enable\npnpm install --frozen-lockfile\npnpm dev";get("install").after(pre);
@@ -56,7 +64,7 @@ function selectOS(os){
  info.innerHTML="<h3>"+label+"</h3><p>"+note+"</p>";
  if(!release){info.insertAdjacentHTML("beforeend",'<a class="textlink" href="https://github.com/mallikaakash/digest">Get source on GitHub ↗</a>');return}
  const link=document.createElement("a");link.className="btn primary";link.href="downloads/"+release.filename;link.download=release.filename;
- link.innerHTML='<svg><use href="#download"/></svg>Download '+(source?"source":osNames[os]+" preview")+" · "+(release.bytes/1048576).toFixed(1)+" MB";
+ link.innerHTML='<svg><use href="#download"/></svg>Download '+(source?"source":(mac?"macOS":osNames[os]))+" · "+(release.bytes/1048576).toFixed(1)+" MB";
  info.append(link);
  if(release.parts){
  link.href="#downloads";link.removeAttribute("download");link.onclick=async e=>{
@@ -68,7 +76,7 @@ function selectOS(os){
  progress.textContent="Preparing download… "+Math.round(100*buffers.length/release.parts.length)+"%";
  const res=await fetch("downloads/"+part);if(!res.ok)throw Error();buffers.push(await res.arrayBuffer());
  }
- const blob=new Blob(buffers,{type:"application/zip"});
+ const blob=new Blob(buffers,{type:"application/octet-stream"});
  const sum=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),n=>n.toString(16).padStart(2,"0")).join("");
  if(sum!==release.sha256)throw Error();
  const temp=document.createElement("a");temp.href=URL.createObjectURL(blob);temp.download=release.filename;temp.click();setTimeout(()=>URL.revokeObjectURL(temp.href),60000);
@@ -77,11 +85,11 @@ function selectOS(os){
  };
  }
  const checks=document.createElement("div");checks.className="checks";
- checks.innerHTML='<small>v'+release.version+' · '+(release.filename.endsWith(".zip")?"ZIP":"TAR.GZ")+'</small><a href="downloads/'+release.filename+'.sha256" download>SHA-256</a><a href="#start">Setup instructions ↓</a>';
+ checks.innerHTML='<small>v'+release.version+' · '+release.filename.split(".").pop().toUpperCase()+'</small><a href="downloads/'+release.filename+'.sha256" download>SHA-256</a><a href="#start">Setup instructions ↓</a>';
  info.append(checks);
 }
 const device=navigator.userAgentData?.platform||navigator.platform;
-selectOS(/Win/i.test(device)?"win32":/Linux/i.test(device)&&!/Android/i.test(navigator.userAgent)?"linux":"darwin");
+selectOS(/Win/i.test(device)?"win32-x64":/Linux/i.test(device)&&!/Android/i.test(navigator.userAgent)?"linux-x64":"darwin-arm64");
 function sky(){
  const canvas=get("sky"),ctx=canvas.getContext("2d");
  const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);

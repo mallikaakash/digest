@@ -1,3 +1,4 @@
+import { formats, releasePath } from "./desktop-target.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import {createHash} from "node:crypto";
@@ -11,9 +12,9 @@ for(const name of fs.readdirSync(staged)){
 for(const name of ["index.html","style.css","site.js","assets"])fs.cpSync("website/"+name,path.join(output,name),{recursive:true});
 const releases=[];
 const version=JSON.parse(fs.readFileSync("package.json")).version;
-for(const target of ["darwin-arm64","win32-x64","linux-x64","source"]){
- const filename="Digest-"+version+"-"+target+(target.startsWith("linux")?".tar.gz":".zip");
- const file="dist/"+filename;
+for(const target of Object.keys(formats)){
+ const file=releasePath(version,target);
+ const filename=path.basename(file);
  if(!fs.existsSync(file))continue;
  const data=fs.readFileSync(file);
  const sha256=createHash("sha256").update(data).digest("hex");
@@ -28,6 +29,6 @@ for(const target of ["darwin-arm64","win32-x64","linux-x64","source"]){
  }else fs.copyFileSync(file,path.join(staged,filename));
  releases.push(release);
 }
-if(!releases.length)throw Error("No release archives found in dist");
+if(!releases.some(r=>r.target==="source"))throw Error("No release archives found in dist");
 fs.writeFileSync(output+"/releases.js","window.digestDownloads="+JSON.stringify(releases)+";\n");
 console.log("Static site built",releases.map(r=>r.filename));
