@@ -1,14 +1,25 @@
 // Draw in page coordinates, then project each sheet onto the same 30° grid.
 const canvas = document.getElementById("papers");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let visible = false, frame = 0, started = -Infinity, pointer = null, lastSide = 0;
+const toggle = document.getElementById("motion-toggle");
+let visible = false, paused = false, frame = 0, pointer = null;
+let elapsed = 0, previous = null;
+const cycle = (time, period) => Math.sin(Math.PI * time / period) ** 2;
 const clamp = value => Math.max(0, Math.min(1, value));
 const smooth = value => clamp(value) ** 2 * (3 - 2 * clamp(value));
 
 function drawPapers(now) {
   frame = 0;
   if (!visible || document.hidden) return;
-  const t = reduced.matches ? 5 : (now - started) / 1000;
+  const running = !reduced.matches && !paused;
+  // Use visible time so returning to the tab never skips a stroke.
+  if (running && previous !== null) {
+    const delta = now - previous;
+    if (delta < 1000 / 30 - 1) return requestDraw();
+    elapsed += Math.min(delta, 100) / 1000;
+  }
+  previous = running ? now : null;
+  const t = reduced.matches ? 0 : elapsed;
 
   const ctx = canvas.getContext("2d");
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -41,7 +52,7 @@ function drawPapers(now) {
       for (const sign of [-1, 1]) line(0, y, w / 2, y + sign * w / 2 * slope, fade, .8);
     }
     // Trace individual grid lines through the pointer, snapping to the nearest crossing.
-    if (pointer && !reduced.matches) {
+    if (pointer && running) {
       const px = side < 0 ? pointer.x : w - pointer.x;
       if (px < w * .43) {
         const strength = 1 - smooth((px / w - .24) / .19);
@@ -54,13 +65,14 @@ function drawPapers(now) {
         }
       }
     }
-    if (t < 3.9) {
+    const sweep = (t + (side > 0 ? 7 : 0)) % 14;
+    if (!reduced.matches && sweep < 7) {
       const distance = Math.min(520, .48 * w);
-      const x = distance * (t / 3.9);
+      const x = distance * (sweep / 7);
       const y = 320 + pitch * 2 - x * slope;
       const glint = ctx.createLinearGradient(x - 95, y, x, y);
       glint.addColorStop(0, "#fff0");
-      glint.addColorStop(1, "rgba(255,255,255," + (.7 * Math.sin(t*Math.PI/3.9)) + ")");
+      glint.addColorStop(1, "rgba(255,255,255," + (.36 * cycle(sweep, 7)) + ")");
       line(x - 95, y + 95 * slope, x, y, glint, 1.5);
     }
     for (let i = 1; i < 8; i++) {
@@ -74,15 +86,18 @@ function drawPapers(now) {
   }
   function stack(x, y, scale, graph, count) {
     ctx.save();
-    ctx.translate(x, y);
+    const period = graph ? 17 : 14;
+    const local = (t + (graph ? 3 : 0)) % period;
+    const drift = reduced.matches ? 0 : 3 * Math.sin(2 * Math.PI * local / period);
+    ctx.translate(x, y + drift);
     ctx.scale(scale, scale);
     for (let n = count; n >= 0; --n) {
       ctx.save();
-      const phase = t - (graph ? .45 : 0) - n * .095;
-      const lift = smooth(phase / .54) - smooth((phase - .54) / .78);
+      const phase = local - n * .17;
+      const lift = reduced.matches ? 0 : smooth(phase / 1.25) - smooth((phase - 1.25) / 1.8);
       const shift = (graph ? 1 : -1) * (1 - n / count) * lift;
-      ctx.translate(shift * 18, n * (graph ? 15 : 24) - Math.abs(shift) * 32);
-      ctx.rotate(shift * .048);
+      ctx.translate(shift * 9, n * (graph ? 15 : 24) - Math.abs(shift) * 15);
+      ctx.rotate(shift * .025);
       ctx.transform(.866, graph ? -.5 : .5, graph ? .866 : -.866, .5, 0, 0);
       ctx.translate(-74, -100);
       const surface = ctx.createLinearGradient(0, 0, 148, 200);
@@ -104,11 +119,8 @@ function drawPapers(now) {
             const v = 48 + j * 6;
             const len = j % 7 === 6 ? 30 : 54 - (j * 19 + col) % 7;
             const writing = !graph && col === 78 && j >= 7 && j <= 13;
-            const phase = (t - 1.24) * 2.35 - (j - 7);
-            const progress = writing ? smooth(phase / .72) : 1;
-            if (writing && progress < 1) {
-              line(col, v, col + len, v, "#353535");
-            }
+            const phase = (local - 3.2) * 1.48 - (j - 7);
+            const progress = writing && !reduced.matches ? smooth(phase / .72) : 1;
             if (writing && phase >= 0 && phase < 1) {
               const back = j === 13 ? 0 : smooth((phase - .72) / .28);
               tip = ctx.getTransform().transformPoint({
@@ -116,13 +128,19 @@ function drawPapers(now) {
               });
               tip.y -= Math.sin(back * Math.PI) * 7 * scale * ratio;
             }
+            // Fade the written lines back to their guides before the next pass.
+            if (writing && !reduced.matches) {
+              line(col, v, col + len, v, "#353535");
+              ctx.globalAlpha = 1 - smooth((local - 11.5) / 2.5);
+            }
             line(col, v, col + len * progress, v, j % 7 ? "#696969" : "#aaa", j % 7 ? 1 : 2);
+            ctx.globalAlpha = 1;
           }
         }
         if (graph) {
           for (let j = 0; j < 5; j++) line(17, 50 + 14*j, 131, 50 + 14*j, "#393939");
-          const morph = smooth((t - 1.55) / 1.25) - smooth((t - 2.96) / 1.50);
-          const trace = smooth((t - 1.46) / 2.58);
+          const morph = reduced.matches ? 0 : cycle(local, period);
+          const trace = reduced.matches ? 0 : smooth((local - 3) / 10);
           const curve = x => 102 - (45 - 12 * morph) * Math.exp(-(((x - 68 + 25*morph) / 23) ** 2))
             - 22 * morph * Math.exp(-(((x - 87) / 13) ** 2));
           ctx.beginPath();
@@ -131,12 +149,15 @@ function drawPapers(now) {
           ctx.lineWidth = 1.6;
           ctx.stroke();
           if (trace > 0 && trace < 1) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, 12 * cycle(trace, 1));
             const x = 110 * trace;
             line(19+x, curve(x), 19+x, 106, "#999");
             ctx.beginPath();
             ctx.arc(19+x, curve(x), 3, 0, Math.PI*2);
             ctx.fillStyle = "white";
             ctx.fill();
+            ctx.restore();
           }
           line(18, 48, 18, 106, "#777");
           line(18, 106, 132, 106, "#777");
@@ -148,7 +169,7 @@ function drawPapers(now) {
           ctx.setTransform(ratio, 0, 0, ratio, tip.x, tip.y);
           ctx.scale(scale, scale);
           ctx.rotate(.55);
-          ctx.globalAlpha = smooth((t - 1.24) * 6) * (1 - smooth((t - 4.04) * 6));
+          ctx.globalAlpha = smooth((local - 3.2) / .35) * (1 - smooth((local - 7.57) / .35));
           ctx.fillStyle = "#262626";
           ctx.strokeStyle = "#ddd";
           ctx.lineWidth = 1;
@@ -177,7 +198,7 @@ function drawPapers(now) {
     stack(inset, 294, size, false, 3);
     stack(w - inset, 337, size, true, 4);
   }
-  if (t < (w >= 900 ? 4.5 : 3.9)) requestDraw();
+  if (running) requestDraw();
 }
 
 function requestDraw() {
@@ -186,32 +207,39 @@ function requestDraw() {
 new ResizeObserver(requestDraw).observe(canvas);
 new IntersectionObserver(([entry]) => {
   visible = entry.isIntersecting;
-  if (visible && !Number.isFinite(started)) started = performance.now();
+  previous = null;
   requestDraw();
 }).observe(canvas);
-document.addEventListener("visibilitychange", requestDraw);
-reduced.addEventListener("change", requestDraw);
+function syncPlayback() {
+  previous = null;
+  pointer = null;
+  toggle.hidden = reduced.matches;
+  toggle.setAttribute("aria-label", paused ? "Play background animation" : "Pause background animation");
+  toggle.dataset.paused = String(paused);
+  requestDraw();
+}
+toggle.addEventListener("click", () => {
+  paused = !paused;
+  syncPlayback();
+});
+document.addEventListener("visibilitychange", syncPlayback);
+reduced.addEventListener("change", syncPlayback);
+syncPlayback();
 canvas.parentElement.addEventListener("pointermove", event => {
-  if (!visible || reduced.matches || event.pointerType === "touch") return;
+  if (!visible || paused || reduced.matches || event.pointerType === "touch") return;
   const rect = canvas.getBoundingClientRect();
   const x = event.clientX - rect.left, y = event.clientY - rect.top;
   if (y > 585 || (x > rect.width * .43 && x < rect.width * .57)) {
     if (pointer) {
       pointer = null;
-      lastSide = 0;
       requestDraw();
     }
     return;
   }
   pointer = {x, y};
-  const side = y > 180 && y < 465 && rect.width >= 900
-    ? (x < rect.width * .26 ? -1 : x > rect.width * .74 ? 1 : 0) : 0;
-  if (side && side !== lastSide && performance.now() - started > 4600) started = performance.now();
-  lastSide = side;
   requestDraw();
 });
 canvas.parentElement.addEventListener("pointerleave", () => {
   pointer = null;
-  lastSide = 0;
   requestDraw();
 });
