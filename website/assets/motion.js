@@ -213,11 +213,15 @@ new IntersectionObserver(([entry]) => {
 function syncPlayback() {
   previous = null;
   pointer = null;
-  toggle.hidden = reduced.matches;
+  const meadowToggle = document.getElementById("meadow-toggle");
+  meadowToggle.hidden = toggle.hidden = reduced.matches;
   toggle.setAttribute("aria-label", paused ? "Play background animation" : "Pause background animation");
-  toggle.dataset.paused = String(paused);
+  meadowToggle.dataset.paused = toggle.dataset.paused = String(paused);
+  meadowToggle.setAttribute("aria-label", toggle.getAttribute("aria-label"));
+  document.dispatchEvent(new Event("digest-playback"));
   requestDraw();
 }
+document.getElementById("meadow-toggle").onclick = () => toggle.click();
 toggle.addEventListener("click", () => {
   paused = !paused;
   syncPlayback();

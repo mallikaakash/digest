@@ -5,7 +5,7 @@
 <title>Digest — A local workspace for research papers</title>
 <meta name="description" content="Read and annotate research papers offline. Ask questions with page citations, draw in the margins and test your understanding with optional AI. Free and open source.">
 <meta name="theme-color" content="#090909"><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="style.css">
-<script defer src="releases.js"></script><script defer src="site.js"></script><script defer src="assets/motion.js"></script>
+<script defer src="releases.js"></script><script defer src="site.js"></script><script defer src="assets/motion.js"></script><script defer src="assets/meadow.js"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -99,10 +99,38 @@
 <li><h3><button type="button" aria-controls="instruction-0" aria-expanded="true">Open Digest</button></h3><div id="instruction-0" class="instruction"><div><p id="install">Extract the download and launch Digest. Your browser opens the app on your computer.</p><a class="guide-link" href="#downloads"><span id="guide-os"></span> · Change platform ↗</a></div></div></li>
 <li><h3><button type="button" aria-controls="instruction-1" aria-expanded="true">Add a paper</button></h3><div id="instruction-1" class="instruction"><div><p>In the library, select <b>Add paper</b> to upload a PDF or paste an arXiv link. Leave indexing on for search.</p><details><summary>What works offline?</summary><p>Import PDFs from your computer, read, highlight, draw and save notes. Digest indexes selectable text locally and finds passages with matching words across papers. Scanned pages need OCR first. Downloading from arXiv needs internet. Chat and quizzes need a model, which can run locally.</p></details></div></div></li>
 <li><h3><button type="button" aria-controls="instruction-2" aria-expanded="true">Make the page your own</button></h3><div id="instruction-2" class="instruction"><div><p>Select text to highlight or comment. Turn on <b>Canvas</b> to draw alongside the paper. Your notes stay in your local library.</p></div></div></li>
-<li><h3><button type="button" aria-controls="instruction-3" aria-expanded="true">Connect AI if you like</button></h3><div id="instruction-3" class="instruction"><div><p>In <b>Settings</b>, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio or a compatible endpoint. Enter your model and key if needed, then choose <b>Save and test</b>.</p><details><summary>What leaves my computer?</summary><p>Built-in search and annotations work offline. arXiv imports contact arXiv. A hosted chat model receives questions and relevant passages. Remote embeddings receive paper text and search queries. Provider fees may apply. Digest stores saved keys in a local, unencrypted file.</p></details></div></div></li>
+<li><h3><button type="button" aria-controls="instruction-3" aria-expanded="true">Connect AI if you like</button></h3><div id="instruction-3" class="instruction"><div><p>In <b>Settings</b>, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio or a compatible endpoint. Enter your model and key if needed, then choose <b>Save and test</b>.</p><details id="privacy"><summary>What leaves my computer?</summary><p>Built-in search and annotations work offline. arXiv imports contact arXiv. A hosted chat model receives questions and relevant passages. Remote embeddings receive paper text and search queries. Provider fees may apply. Digest stores saved keys in a local, unencrypted file.</p></details></div></div></li>
 </ol></section>
 </main>
-<footer class="wrap"><a href="#top" class="brand"><img width="28" height="28" src="assets/mark.svg" alt="">Digest</a><span>Apache 2.0</span><a href="https://github.com/mallikaakash/digest">GitHub ↗</a><a href="#top">Back to top ↑</a></footer>
+<footer class="site-footer">
+  <div class="meadow">
+    <canvas id="kite-scene" width="1774" height="555" role="img" aria-label="A child runs through a meadow flying a kite made from a research paper."></canvas>
+    <button id="meadow-toggle" hidden aria-label="Pause background animation">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12m6-12v12"/><path d="m8 6 10 6-10 6z"/></svg>
+    </button>
+  </div>
+  <div class="footer-inner">
+    <div class="footer-links">
+      <div class="signature">
+        <a href="#top"><svg viewBox="0 0 46 34" aria-hidden="true"><path d="M23 7Q14 1 2 5v25q12-4 21 1 9-5 21-1V5Q32 1 23 7v24" stroke-width="2.6"/></svg>Digest</a>
+        <p>A local workspace for<br> research papers.</p>
+      </div>
+      <div><h3>Product</h3>
+        <a href="#tour">How it works</a><a href="#downloads">Downloads</a><a href="#start">Get started</a>
+      </div>
+      <div><h3>Resources</h3>
+        <a href="https://github.com/mallikaakash/digest#readme">Documentation ↗</a>
+        <a href="https://github.com/mallikaakash/digest/issues">Report an issue ↗</a>
+        <a href="https://github.com/mallikaakash/digest">GitHub ↗</a>
+      </div>
+      <div><h3>Project</h3>
+        <a id="privacy-link" href="#privacy">Privacy</a>
+        <a href="https://github.com/mallikaakash/digest/blob/main/LICENSE">Apache 2.0 ↗</a>
+      </div>
+    </div>
+    <div class="footer-base"><span>© <span id="year">2026</span> Digest</span><a href="#downloads" id="footer-version"></a><a href="#top">Back to top ↑</a></div>
+  </div>
+</footer>
 <dialog id="viewer" aria-labelledby="tour-heading">
 <div class="controls"><span id="step-count"></span><strong id="tour-heading"></strong><button id="close" aria-label="Close tour">×</button></div>
 <div class="page-window"><div class="enlarge"><img id="slide" width="1240" height="832" alt=""></div></div>

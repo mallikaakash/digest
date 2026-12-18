@@ -249,3 +249,16 @@ document.addEventListener("pointerdown", event => {
   control.classList.add("filling");
   setTimeout(() => control.classList.remove("filling"), 560);
 });
+
+get("year").textContent = new Date().getFullYear();
+get("footer-version").textContent = releases.length ? "v" + releases[0].version : "";
+function revealPrivacy() {
+  if (location.hash !== "#privacy") return;
+  activateStep(3);
+  const details = get("privacy");
+  details.open = true;
+  details.scrollIntoView({block:"center"});
+}
+get("privacy-link").addEventListener("click", revealPrivacy);
+window.addEventListener("hashchange", revealPrivacy);
+revealPrivacy();
