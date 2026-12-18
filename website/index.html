@@ -5,7 +5,7 @@
 <title>Digest — A local workspace for research papers</title>
 <meta name="description" content="Read and annotate research papers offline. Ask questions with page citations, draw in the margins and test your understanding with optional AI. Free and open source.">
 <meta name="theme-color" content="#090909"><link rel="icon" href="assets/mark.svg"><link rel="stylesheet" href="style.css">
-<script defer src="releases.js"></script><script defer src="site.js"></script>
+<script defer src="releases.js"></script><script defer src="site.js"></script><script defer src="assets/motion.js"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -45,12 +45,53 @@
 <p id="progress" role="status"></p>
 </div></section>
 <section class="section wrap" id="start">
-<div><div class="label">Get started</div><h2>Your first paper.</h2><p>Start with the built-in tools. You can connect a model whenever you’re ready.</p></div>
-<ol>
-<li><h3>Open Digest</h3><p id="install">Extract the download and launch Digest. Your browser opens the app on your computer.</p></li>
-<li><h3>Add a paper</h3><p>In the library, select <b>Add paper</b> to upload a PDF or paste an arXiv link. Leave indexing on for search.</p><details><summary>What works offline?</summary><p>Import PDFs from your computer, read, highlight, draw and save notes. Digest indexes selectable text locally and finds passages with matching words across papers. Scanned pages need OCR first. Downloading from arXiv needs internet. Chat and quizzes need a model, which can run locally.</p></details></li>
-<li><h3>Make the page your own</h3><p>Select text to highlight or comment. Turn on <b>Canvas</b> to draw alongside the paper. Your notes stay in your local library.</p></li>
-<li><h3>Connect AI if you like</h3><p>In <b>Settings</b>, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio or a compatible endpoint. Enter your model and key if needed, then choose <b>Save and test</b>.</p><details><summary>What leaves my computer?</summary><p>Built-in search and annotations work offline. arXiv imports contact arXiv. A hosted chat model receives questions and relevant passages. Remote embeddings receive paper text and search queries. Provider fees may apply. Digest stores saved keys in a local, unencrypted file.</p></details></li>
+<div class="guide-intro">
+<div class="label">Get started</div>
+<h2>Your first <em>paper.</em></h2>
+<p>Go from a PDF to your first annotated page. No account or API key required.</p>
+<svg id="guide-art" viewBox="0 0 400 215" aria-hidden="true">
+  <defs>
+    <pattern id="mesh" width="64" height="36" patternUnits="userSpaceOnUse"><path d="M0 0 64 36M0 36 64 0" stroke="#292929" stroke-width=".8"/></pattern>
+    <radialGradient id="veil"><stop offset=".4" stop-color="white"/><stop offset="1" stop-color="black"/></radialGradient>
+    <mask id="soft-edge"><rect width="400" height="215" fill="url(#veil)"/></mask>
+    <g id="sheet">
+      <rect x="-49" y="-66" width="98" height="132" rx="3" fill="#161616" stroke="#888"/>
+      <path d="M-33-45H12M-33-36H-6" stroke-width="3" stroke="#ccc"/>
+      <path d="M-33-19H33M-33-9H33M-33 1H20M-33 19H33M-33 29H33M-33 39H4" stroke="#777"/>
+    </g>
+  </defs>
+  <rect width="400" height="215" fill="url(#mesh)" mask="url(#soft-edge)" stroke="none"/>
+  <g class="diagram">
+    <rect x="93" y="35" width="214" height="144" rx="10" fill="#111" stroke="#888"/>
+    <path d="M93 57H307" stroke="#555"/><path d="M106 46h.1m7 0h.1m7 0h.1" stroke-width="3" stroke="#aaa"/>
+    <path d="M162 93 196 105V148L162 134Z" fill="#eee"/><path d="M204 105 238 93V134L204 148Z" fill="#888"/>
+    <path class="trace" d="M176 83 211 94M218 85l8 3" stroke-width="4"/>
+  </g>
+  <g class="diagram">
+    <path d="M105 76V166H295V91H188L174 76Z" fill="#171717" stroke="#888"/>
+    <g class="insert"><use href="#sheet" transform="translate(200 92) rotate(-8)"/></g>
+    <path d="M105 166 129 109H319L295 166Z" fill="#262626" stroke="#aaa"/>
+    <path d="M212 127v20m-10-10h20"/>
+  </g>
+  <g class="diagram">
+    <use href="#sheet" transform="translate(190 108) scale(1.2)"/>
+    <path class="trace mark-line" pathLength="180" stroke-width="8" stroke="#ddd" opacity=".55" d="M149 97H231"/>
+    <g class="stylus" transform="translate(231 97) rotate(39)">
+      <path d="M0 0 -5-14V-81Q0-86 5-81V-14Z" fill="#222"/><path d="M-5-14H5M-5-69H5"/>
+    </g>
+  </g>
+  <g class="diagram">
+    <use href="#sheet" transform="translate(161 106) rotate(-8)"/>
+    <path d="M206 67H288Q298 67 298 77V124Q298 134 288 134H226L201 151V134Q192 134 192 124V77Q192 67 206 67Z" fill="#222" stroke="#aaa"/>
+    <path class="trace" d="M209 87H279M209 100H265M209 113H242" stroke-width="3"/>
+  </g>
+</svg>
+</div>
+<ol class="guide-steps">
+<li><h3><button type="button" aria-controls="instruction-0" aria-expanded="true">Open Digest</button></h3><div id="instruction-0" class="instruction"><div><p id="install">Extract the download and launch Digest. Your browser opens the app on your computer.</p><a class="guide-link" href="#downloads"><span id="guide-os"></span> · Change platform ↗</a></div></div></li>
+<li><h3><button type="button" aria-controls="instruction-1" aria-expanded="true">Add a paper</button></h3><div id="instruction-1" class="instruction"><div><p>In the library, select <b>Add paper</b> to upload a PDF or paste an arXiv link. Leave indexing on for search.</p><details><summary>What works offline?</summary><p>Import PDFs from your computer, read, highlight, draw and save notes. Digest indexes selectable text locally and finds passages with matching words across papers. Scanned pages need OCR first. Downloading from arXiv needs internet. Chat and quizzes need a model, which can run locally.</p></details></div></div></li>
+<li><h3><button type="button" aria-controls="instruction-2" aria-expanded="true">Make the page your own</button></h3><div id="instruction-2" class="instruction"><div><p>Select text to highlight or comment. Turn on <b>Canvas</b> to draw alongside the paper. Your notes stay in your local library.</p></div></div></li>
+<li><h3><button type="button" aria-controls="instruction-3" aria-expanded="true">Connect AI if you like</button></h3><div id="instruction-3" class="instruction"><div><p>In <b>Settings</b>, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio or a compatible endpoint. Enter your model and key if needed, then choose <b>Save and test</b>.</p><details><summary>What leaves my computer?</summary><p>Built-in search and annotations work offline. arXiv imports contact arXiv. A hosted chat model receives questions and relevant passages. Remote embeddings receive paper text and search queries. Provider fees may apply. Digest stores saved keys in a local, unencrypted file.</p></details></div></div></li>
 </ol></section>
 </main>
 <footer class="wrap"><a href="#top" class="brand"><img width="28" height="28" src="assets/mark.svg" alt="">Digest</a><span>Apache 2.0</span><a href="https://github.com/mallikaakash/digest">GitHub ↗</a><a href="#top">Back to top ↑</a></footer>
