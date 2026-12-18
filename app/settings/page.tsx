@@ -1,3 +1,4 @@
+import { AppHeader } from "@/components/app-header";
 import Link from "next/link";
 
 import { SettingsForm } from "@/components/settings/settings-form";
@@ -12,20 +13,7 @@ export default async function SettingsPage() {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <Link href="/" className={styles.brand}>
-            digest
-          </Link>
-          <nav className={styles.nav} aria-label="Primary">
-            <Link href="/library">Library</Link>
-            <Link href="/settings" data-testid="nav-settings">
-              Settings
-            </Link>
-          </nav>
-        </div>
-      </header>
-
+      <AppHeader current="settings" />
       <main className={styles.main}>
         <h1>{initial.configured ? "Model settings" : "Welcome to Digest"}</h1>
         <p className={styles.lead}>

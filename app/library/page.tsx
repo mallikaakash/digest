@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppHeader } from "@/components/app-header";
 
 import { Library } from "./library";
 import { listPapersForLibrary } from "@/lib/papers/list";
@@ -12,18 +12,7 @@ export default async function LibraryPage() {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <Link href="/" className={styles.brand}>
-            digest
-          </Link>
-          <nav className={styles.nav} aria-label="Primary">
-            <Link href="/library">Library</Link>
-            <Link href="/settings">Settings</Link>
-          </nav>
-        </div>
-      </header>
-
+      <AppHeader current="library" />
       <main className={styles.main}>
         <Library papers={papers} />
       </main>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "digest",
+  title: "Digest",
   description: "Self-hosted research paper study tool",
 };
 

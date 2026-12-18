@@ -67,7 +67,7 @@
 .surface {
   position: relative;
   transform-origin: 0 0;
-  background: radial-gradient(circle, #abb2c1 1px, transparent 1.6px) 0 0/20px 20px #f4f6fa;
+  background: radial-gradient(circle, #b5b5b5 1px, transparent 1.6px) 0 0/20px 20px #f6f6f6;
   overflow: hidden;
 }
 .sheet {
@@ -101,7 +101,8 @@
   font-size: 17px;
 }
 .surface .pin:hover:enabled {
-  color: var(--action);
+  color: var(--ink);
+  text-decoration: underline;
 }
 .text {
   position: absolute;
@@ -127,7 +128,7 @@
   display: contents;
 }
 .text ::selection {
-  background: rgb(59 130 246 / 35%);
+  background: rgb(90 90 90 / 30%);
 }
 .toolbar > * {
   flex-shrink: 0;

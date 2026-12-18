@@ -1,4 +1,5 @@
 "use client";
+import { PaperStack } from "@/components/app-header";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
@@ -217,9 +218,10 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
       )}
       {!papers.length ? (
         <div className={s.empty}>
+          <PaperStack />
           <strong>No papers yet</strong>
-          <p>Add an arXiv paper or upload a PDF to start reading. You can annotate without a model.</p>
-          <Link href="/settings">Set up chat and embeddings →</Link>
+          <p>Choose Add paper to upload a PDF or paste an arXiv link. You can read and annotate offline.</p>
+          <Link href="/settings">Connect a model for chat and quizzes →</Link>
         </div>
       ) : !visible.length && !searchStatus ? (
         <p>No matching papers.</p>

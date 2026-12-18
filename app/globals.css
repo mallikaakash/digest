@@ -1,10 +1,19 @@
 :root {
-  --bg: #0a0a0b;
-  --surface: #141416;
-  --fg: #f4f4f5;
-  --muted: #a1a1aa;
-  --border: #27272a;
-  --accent: #3b82f6;
+  color-scheme: dark;
+  --bg: #090909;
+  --surface: #141414;
+  --raised: #242424;
+  --fg: #fafafa;
+  --muted: #b3b3b3;
+  --border: #343434;
+  --accent: #dedede;
+  --soft: #eee;
+  --action: #f2f2f2;
+  --danger: #ffb4ac;
+  --paper: #fff;
+  --ink: #151515;
+  --highlight: #facc15;
+  --desk: #202020;
 }
 
 *,
@@ -21,10 +30,10 @@ body {
   color: var(--fg);
   font-family:
     Inter,
-    system-ui,
     -apple-system,
+    BlinkMacSystemFont,
     "Segoe UI",
-    Roboto,
+    Arial,
     sans-serif;
   line-height: 1.5;
 }
@@ -36,15 +45,6 @@ a {
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.9em;
-}
-:root {
-  --action: #225ec5;
-  --soft: #93c5fd;
-  --danger: #fca5a5;
-  --paper: #fff;
-  --ink: #172135;
-  --highlight: #facc15;
-  --desk: #202126;
 }
 button,
 input,
@@ -69,21 +69,6 @@ select {
   font-size: 14px;
   cursor: pointer;
 }
-button:enabled:hover,
-button[aria-pressed="true"] {
-  color: var(--soft);
-  border-color: var(--accent);
-}
-button.primary {
-  background: var(--action);
-  color: white;
-  border-color: var(--action);
-  font-weight: 600;
-}
-button.primary:enabled:hover {
-  background: var(--accent);
-  color: white;
-}
 button:disabled {
   opacity: 0.48;
   cursor: default;
@@ -95,4 +80,52 @@ button:disabled {
 [role="alert"] {
   color: var(--danger);
   overflow-wrap: anywhere;
+}
+
+button:enabled:hover, a:hover { border-color: #888; }
+button[aria-pressed="true"] {
+  background: var(--raised);
+  border-color: #777;
+  color: white;
+}
+button.primary, a.primary {
+  background: var(--action);
+  color: var(--bg);
+  border-color: var(--action);
+  font-weight: 600;
+}
+button.primary:enabled:hover, a.primary:hover { background: var(--accent); }
+button, a, input, select, textarea { transition: background-color .15s, border-color .15s; }
+input::placeholder, textarea::placeholder { color: #969696; }
+h2, h3 { letter-spacing: -.025em; font-weight: 600; }
+.appHeader { border-bottom: 1px solid #262626; }
+.appHeader > div, .appHeader nav, .wordmark { display: flex; align-items: center; }
+.appHeader > div {
+  margin-inline: auto;
+  max-width: 70rem;
+  min-height: 76px;
+  justify-content: space-between;
+  padding: 0 clamp(1rem,4vw,1.5rem);
+}
+.appHeader a { text-decoration: none; }
+.wordmark { font-size: 1.45rem; font-weight: 650; letter-spacing: -.055em; gap: 8px; }
+.appHeader nav { gap: clamp(14px,3vw,32px); font-size: .94rem; color: var(--muted); }
+.appHeader nav a { padding: 10px 0; }
+.appHeader nav a[aria-current], .appHeader nav a:hover { color: white; }
+.appHeader nav a[aria-current] { text-decoration: underline; text-underline-offset: 8px; }
+main:has(> .paperStack)::before, div:has(> .paperStack)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(30deg, #ffffff14 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(-30deg, #ffffff14 0 1px, transparent 1px 48px);
+  mask-image: radial-gradient(ellipse, transparent 14%, #000 85%, transparent 110%);
+}
+@media (max-width: 480px) {
+  .wordmark { font-size: 1.22rem; gap: 5px; }
+  .wordmark svg { width: 26px; }
+  .appHeader nav { font-size: .875rem; }
 }
