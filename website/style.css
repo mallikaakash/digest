@@ -161,3 +161,42 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
   #watch::after { left:calc(-50% - 63px) }
   h1 { font-size:min(13.8vw,4.55rem) }
 }
+
+/* Two resting sheets below the interactive page. */
+.paper-deck { position:relative; isolation:isolate }
+.paper-deck::before,.paper-deck::after {
+  content:""; position:absolute; inset:0 1.4% -9px;
+  border:1px solid #555; background:#222; border-radius:16px; z-index:-1;
+}
+.paper-deck::before { inset:0 2.8% -17px; background:#181818; border-color:#404040; z-index:-2 }
+.paper-deck .frame { box-shadow:0 10px 32px #0006 }
+.showcase .steps { margin-top:46px }
+.page-controls { display:flex; align-items:center; position:absolute; left:50px; right:50px; justify-content:flex-end; pointer-events:none }
+.page-controls button { display:grid; place-items:center; width:34px; height:34px; pointer-events:auto; border-radius:6px }
+.page-controls button:hover,#expand:hover { background:#ffffff12; color:white }
+.page-controls span { font:12px ui-monospace,monospace; color:#bbb; white-space:nowrap }
+.page-window { position:relative; overflow:hidden; background:#090909 }
+#slide { height:auto }
+.page-turn,.page-face,.page-back { position:absolute; inset:0; overflow:hidden; pointer-events:none; background:#090909 }
+.page-turn { background:transparent }
+.page-face { will-change:clip-path }
+.page-back {
+  transform-origin:0 0;
+  background:linear-gradient(105deg,#393939,#202020 50%,#323232);
+  border:1px solid #777; box-shadow:0 0 36px #000a;
+}
+.page-back img { opacity:.09; filter:grayscale(1) !important }
+.page-crease,.page-shadow { position:absolute; left:0; top:0; height:150%; width:14%; transform-origin:0 0 }
+.page-crease::before {
+  content:""; position:absolute; inset:0 100% 0 -100%;
+  background:linear-gradient(90deg,transparent,#fff2 64%,#fff4 87%,#fff7 99%,#999);
+}
+.page-shadow { background:linear-gradient(90deg,#000a,transparent) }
+@media(max-width:530px) {
+  .paper-deck .titlebar { height:36px }
+  .page-controls { right:40px }
+  .page-controls button { width:30px }
+  .page-controls span { display:none }
+  .showcase .steps { margin-top:34px }
+}
+#open-shot { touch-action:pan-y pinch-zoom }

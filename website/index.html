@@ -32,10 +32,15 @@
 <div class="meta">Free and open source <i></i> No account required</div>
 </div>
 <div id="tour" class="showcase wrap">
-<div class="frame">
-<div class="titlebar"><div aria-hidden="true" class="lights"><i></i><i></i><i></i></div><span>Digest</span><button aria-label="Expand walkthrough" id="expand"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
-<button id="open-shot" aria-label="Open the full-size example"><img id="shot" src="assets/read.png" width="1240" height="832" alt="Digest reader showing a highlighted sentence alongside a question and a page citation"></button>
-</div>
+<div class="paper-deck"><div class="frame">
+<div class="titlebar"><div aria-hidden="true" class="lights"><i></i><i></i><i></i></div><span>Digest</span>
+<div class="page-controls">
+<button id="page-back" aria-label="Previous feature"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<span id="page-count"></span>
+<button id="page-forward" aria-label="Next feature"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div><button aria-label="Expand walkthrough" id="expand"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+<div class="page-window"><button id="open-shot" aria-label="Open the full-size example"><img id="shot" src="assets/read.png" width="1240" height="832" alt="Digest reader showing a highlighted sentence alongside a question and a page citation"></button></div>
+</div></div>
 <div id="steps" class="steps" role="group" aria-label="Product walkthrough"></div>
 <div class="caption" aria-live="polite"><h2 id="feature">Ask questions as you read.</h2><p id="detail">Check the answer against the page it came from. Click a citation to return to the source.</p></div>
 <small>Illustrated walkthrough with sample AI responses</small>
@@ -100,7 +105,7 @@
 <footer class="wrap"><a href="#top" class="brand"><img width="28" height="28" src="assets/mark.svg" alt="">Digest</a><span>Apache 2.0</span><a href="https://github.com/mallikaakash/digest">GitHub ↗</a><a href="#top">Back to top ↑</a></footer>
 <dialog id="viewer" aria-labelledby="tour-heading">
 <div class="controls"><span id="step-count"></span><strong id="tour-heading"></strong><button id="close" aria-label="Close tour">×</button></div>
-<div class="enlarge"><img id="slide" alt=""></div>
+<div class="page-window"><div class="enlarge"><img id="slide" width="1240" height="832" alt=""></div></div>
 <div class="controls lower"><button id="prev" aria-label="Previous step">←</button><p id="explain" aria-live="polite"></p><button id="next" aria-label="Next step">→</button></div>
 </dialog>
 <noscript><p>Enable JavaScript to browse releases, or <a href="https://github.com/mallikaakash/digest">visit the repository</a>.</p></noscript>

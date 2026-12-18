@@ -5,34 +5,157 @@ const tour=[
  ["Annotate","notes","Make space for your ideas.","Open the canvas beside a page to draw arrows and diagrams. Save highlights, comments and sketches with the paper."],
  ["Quiz","quiz","Test what stuck.","Generate questions from the paper, submit your answers and revisit the source for anything you missed."]
 ];
-let index=1;
-const viewer=get("viewer");
-const buttons=tour.map(([name],i)=>{
- const button=document.createElement("button");button.textContent=name;
- button.onclick=()=>show(i);get("steps").append(button);return button;
+let index = 1;
+const viewer = get("viewer");
+const reduceTurns = matchMedia("(prefers-reduced-motion: reduce)");
+const buttons = tour.map(([name], i) => {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.onclick = () => show(i);
+  get("steps").append(button);
+  return button;
 });
-function show(i){
- index=(i+tour.length)%tour.length;
- const [,file,title,description]=tour[index];
- buttons.forEach((b,n)=>b.setAttribute("aria-pressed",n===index));
- for(const img of [get("shot"),get("slide")]){
- img.src="assets/"+file+".png";img.alt="Digest example. "+description;
- }
- get("feature").textContent=get("tour-heading").textContent=title;
- get("detail").textContent=get("explain").textContent=description;
- get("step-count").textContent=(index+1)+" / "+tour.length;
- const box=document.querySelector(".enlarge");
- box.scrollLeft=index===0? (box.scrollWidth-box.clientWidth)/2:box.scrollWidth;
+
+// Decode before changing the visible sheet so a slow image never flashes blank.
+const pages = tour.map(([, file]) => {
+  const image = new Image();
+  image.src = "assets/" + file + ".png";
+  return image;
+});
+let turn, request = 0;
+function cancelTurn() {
+  if (!turn) return;
+  cancelAnimationFrame(turn.frame);
+  turn.layer.remove();
+  turn = null;
 }
-function openTour(i){viewer.showModal();show(i)}
-get("watch").onclick=()=>openTour(0);
-get("expand").onclick=get("open-shot").onclick=()=>openTour(index);
-get("prev").onclick=()=>show(index-1);
-get("next").onclick=()=>show(index+1);
-get("close").onclick=()=>viewer.close();
-viewer.onkeydown=e=>{if(["ArrowRight","ArrowLeft"].includes(e.key)){e.preventDefault();show(index+(e.key==="ArrowRight"?1:-1))}};
-viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
-show(index);
+
+function snapshot(image, viewport) {
+  const rect = image.getBoundingClientRect();
+  const copy = image.cloneNode();
+  copy.removeAttribute("id");
+  copy.alt = "";
+  Object.assign(copy.style, {
+    position: "absolute", width: rect.width + "px", height: rect.height + "px",
+    left: (rect.left - viewport.left) + "px", top: (rect.top - viewport.top) + "px",
+    objectFit: "contain", filter: getComputedStyle(image).filter
+  });
+  return copy;
+}
+
+function flip(viewport, front, under, backwards) {
+  const { width, height } = viewport.getBoundingClientRect();
+  if (!width || !height) return;
+  const layer = document.createElement("div");
+  layer.className = "page-turn";
+  layer.setAttribute("aria-hidden", "true");
+  layer.innerHTML = '<div class="page-shadow"></div><div class="page-face"><div class="page-back"></div><div class="page-crease"></div></div>';
+  const [shadow, face] = layer.children;
+  const [back, crease] = face.children;
+  if (under) layer.prepend(under);
+  face.prepend(front);
+  back.append(front.cloneNode());
+  viewport.append(layer);
+  turn = { layer, frame: 0 };
+
+  // Reflect the turned portion across x + slope*y = offset. Both sides of
+  // the sheet meet at that line, even on a cropped or zoomed mobile view.
+  const slope = .24;
+  const factor = 2 / (1 + slope * slope);
+  const angle = Math.atan(slope);
+  const span = width + slope * height;
+  const start = performance.now();
+  const duration = width < 540 ? 530 : 680;
+  function paint(now) {
+    const t = Math.max(0, Math.min(1, (now - start) / duration));
+    const eased = t * t * (3 - 2 * t);
+    const offset = span * (backwards ? eased : 1 - eased);
+    const bottom = offset - slope * height;
+    face.style.clipPath = 'polygon(0 0,' + offset + 'px 0,' + bottom + 'px 100%,0 100%)';
+    back.style.transform = 'matrix(' + [1-factor, -factor*slope, -factor*slope, factor-1,
+      factor*offset, factor*slope*offset].join(",") + ')';
+    crease.style.transform = shadow.style.transform =
+      'translateX(' + offset + 'px) rotate(' + angle + 'rad)';
+    shadow.style.opacity = Math.sin(Math.PI * t);
+    if (t < 1) turn.frame = requestAnimationFrame(paint);
+    else cancelTurn();
+  }
+  paint(start);
+}
+
+function show(i, animate = true) {
+  const next = (i + tour.length) % tour.length;
+  const ticket = ++request;
+  const image = viewer.open ? get("slide") : get("shot");
+  const viewport = image.closest(".page-window");
+  const backwards = i < index;
+  function commit() {
+    if (ticket !== request) return;
+    cancelTurn();
+    const rect = viewport.getBoundingClientRect();
+    const moving = animate && next !== index && !reduceTurns.matches && rect.width > 0;
+    const old = moving && snapshot(image, rect);
+    index = next;
+    const [, , title, description] = tour[index];
+    buttons.forEach((b, n) => b.setAttribute("aria-pressed", String(n === index)));
+    for (const img of [get("shot"), get("slide")]) {
+      img.src = pages[index].src;
+      img.alt = "Digest example. " + description;
+    }
+    get("feature").textContent = get("tour-heading").textContent = title;
+    get("detail").textContent = get("explain").textContent = description;
+    get("step-count").textContent = get("page-count").textContent = (index + 1) + " / " + tour.length;
+    const box = document.querySelector(".enlarge");
+    box.scrollLeft = index === 0 ? (box.scrollWidth - box.clientWidth) / 2 : box.scrollWidth;
+    if (moving) flip(viewport, backwards ? snapshot(image, rect) : old, backwards ? old : null, backwards);
+  }
+  if (!animate || pages[next].complete) commit();
+  else pages[next].decode().then(commit, () => { if (ticket === request) cancelTurn(); });
+}
+
+function openTour(i) {
+  viewer.showModal();
+  show(i, false);
+}
+get("watch").onclick = () => openTour(0);
+get("expand").onclick = get("open-shot").onclick = () => openTour(index);
+get("prev").onclick = get("page-back").onclick = () => show(index - 1);
+get("next").onclick = get("page-forward").onclick = () => show(index + 1);
+get("close").onclick = () => viewer.close();
+viewer.onclose = () => { ++request; cancelTurn(); };
+viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
+viewer.onkeydown = get("tour").onkeydown = event => {
+  if (!["ArrowRight", "ArrowLeft"].includes(event.key)) return;
+  event.preventDefault();
+  show(index + (event.key === "ArrowRight" ? 1 : -1));
+  if (get("steps").contains(event.target)) buttons[index].focus({preventScroll:true});
+};
+// Only the inline preview captures swipes. The enlarged page remains pannable.
+const preview = get("open-shot");
+let swipeStart;
+preview.addEventListener("pointerdown", event => {
+  if (event.isPrimary && event.pointerType === "touch") {
+    swipeStart = { x: event.clientX, y: event.clientY };
+  }
+});
+preview.addEventListener("pointercancel", () => { swipeStart = null; });
+preview.addEventListener("pointerup", event => {
+  if (!swipeStart || !event.isPrimary) return;
+  const dx = event.clientX - swipeStart.x;
+  const dy = event.clientY - swipeStart.y;
+  swipeStart = null;
+  if (Math.abs(dx) < Math.max(44, 1.5 * Math.abs(dy))) return;
+  show(index + (dx < 0 ? 1 : -1));
+  // Suppress only the synthetic click following this gesture.
+  const suppress = click => {
+    if (click.detail > 0) click.stopImmediatePropagation();
+  };
+  preview.addEventListener("click", suppress, {capture:true, once:true});
+  setTimeout(() => preview.removeEventListener("click", suppress, true), 250);
+});
+window.addEventListener("resize", cancelTurn);
+reduceTurns.addEventListener("change", cancelTurn);
+show(index, false);
 
 const osNames={"darwin-arm64":"Mac · Apple silicon","darwin-x64":"Mac · Intel","win32-x64":"Windows","linux-x64":"Linux",source:"Source"};
 const releases=window.digestDownloads||[];
