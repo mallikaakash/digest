@@ -8,10 +8,14 @@
   const tau = Math.PI * 2;
   const { sin, cos } = Math;
   const stride = .88;
-  // 30 strides, three kite orbits, two lateral passes and 22 grass repeats.
+  // 30 strides, three kite orbits, two lateral passes and four grass repeats.
   const period = stride * 30;
   const frequency = tau / period;
-  const speed = 462 / stride;
+  const runnerScale = .65;
+  // During stance the ankle moves 29 drawing units per sixteenth of a stride.
+  const travel = 29 * 16 * runnerScale * 30;
+  const speed = travel / period;
+  const kiteScale = .62;
   let onscreen = false, frame = 0, time = 0, last = null;
   let kiteX = 491, kiteY = 110, gustStart = -10;
 
@@ -40,6 +44,7 @@
       "M1483 456L1509 438L1516 449L1543 443L1571 430L1586 440L1575 462L1517 509L1494 476Z");
     kite = cut(192, 76, 382, 374,
       "M193 448L223 380L256 166L528 80L569 302L237 446Z");
+    landscape();
     request();
   }
 
@@ -120,11 +125,11 @@
     // Carry the bridle endpoint through exactly the same joint transforms as the spool.
     const dx = 1480 + 91*cos(arm) + 30*sin(arm) - 1386;
     const dy = 269 + 91*sin(arm) - 30*cos(arm) - 321;
-    drawLine(x + .65*(dx*cos(lean)-dy*sin(lean)), 482 + .65*(hipY-510+dx*sin(lean)+dy*cos(lean)));
+    drawLine(x + runnerScale*(dx*cos(lean)-dy*sin(lean)), 482 + runnerScale*(hipY-510+dx*sin(lean)+dy*cos(lean)));
 
     ctx.save();
     ctx.translate(x, 482);
-    ctx.scale(.65,.65);
+    ctx.scale(runnerScale,runnerScale);
     ctx.translate(0, hipY - 510);
     leg((phase+.5)%1, hipY, true);
     ctx.fillStyle = "#181818";
@@ -143,17 +148,17 @@
   function fly(t, wind) {
     const drift = tau*t/8.8;
     kiteX = 490 + 30*sin(drift) + 9*sin(3*drift) - 26*wind;
-    kiteY = 110 + 12*sin(2*drift-.3) + 6*sin(3*drift) - 12*wind;
+    kiteY = 133 + 12*sin(2*drift-.3) + 6*sin(3*drift) - 12*wind;
     const tilt = .10*sin(drift+.8) + .055*sin(3*drift) - .12*wind;
     ctx.save();
     ctx.translate(kiteX,kiteY);
     ctx.rotate(tilt);
-    ctx.scale(.51,.51);
+    ctx.scale(kiteScale,kiteScale);
     ctx.translate(-434,-239);
-    kite();
+    paperKite();
     ctx.restore();
-    const startX = kiteX + .51*(-221*cos(tilt)-190*sin(tilt));
-    const startY = kiteY + .51*(-221*sin(tilt)+190*cos(tilt));
+    const startX = kiteX + kiteScale*(-221*cos(tilt)-190*sin(tilt));
+    const startY = kiteY + kiteScale*(-221*sin(tilt)+190*cos(tilt));
     const tail = u => [
       startX - 195*u,
       startY + 55*u + (10+wind*6)*Math.sin(11*u-t*frequency*15)*Math.min(1,5*u) + 7*u*sin(2*drift-6*u)
@@ -172,25 +177,140 @@
     }
   }
 
-  function meadow(t,wind) {
-    ctx.drawImage(atlas,0,562,1774,325,0,221,1774,325);
-    // Stems bend around their roots in small, out-of-phase groups.
-    for (let i=0;i<122;i++) {
-      const x = (i*317)%1774;
-      const y = 505 + 17*sin(i*42) - 44*cos(x*.003);
-      const h = 11+10*cos(i*3.7);
-      const bend = (3+wind*3)*sin(t*frequency*10+x*.024) + h*.34;
-      stroke(p => {p.moveTo(x,y);p.quadraticCurveTo(x+3,y-h*.6,x+bend,y-h)}, "#909090",1);
-      if (i%12 === 0) {
-        ctx.save();
-        ctx.translate(x+bend,y-h);
-        ctx.rotate(bend*.06);
-        for(let j=0;j<7;j++) {
-          ctx.rotate(tau/7);
-          stroke(p=>{p.moveTo(0,1);p.lineTo(0,4)}, "#eee",1.4);
-        }
-        ctx.restore();
+  function paperKite() {
+    kite();
+    ctx.save();
+    ctx.translate(274,181);
+    ctx.rotate(-.334);
+    // Keep a narrow rim of the original pencil edges around the printed page.
+    const paper = new Path2D("M6 5H251L225 188L-114 207Z");
+    ctx.clip(paper);
+    ctx.fillStyle = "#f7f6f2";
+    ctx.fill(paper);
+    ctx.fillStyle = "#141414";
+    ctx.font = "bold 23px Georgia, serif";
+    ctx.fillText("Attention Is",62,28);
+    ctx.fillText("All You Need",67,52);
+    ctx.fillRect(45,59,152,1.5);
+    ctx.font = "bold 15px Georgia, serif";
+    ctx.fillText("Abstract",-11,87);
+    for(let j=0;j<14;j++) {
+      const left = -19-j*3.7;
+      ctx.fillStyle = j%4===0 ? "#303030" : "#717171";
+      ctx.fillRect(left,94+j*7,86-(j%6===5?24:0),2.6);
+    }
+    ctx.fillStyle = "#252525";
+    for(let j=0;j<5;j++) ctx.fillRect(100,69+j*7,120-j%3*8,2.3);
+    ctx.fillRect(102,115,3,47);
+    ctx.fillRect(102,160,90,3);
+    stroke(p=>{
+      p.moveTo(106,155);
+      p.bezierCurveTo(137,155,134,116,149,117);
+      p.bezierCurveTo(164,117,160,151,192,150);
+    },"#171717",4);
+    ctx.font = "italic bold 14px Georgia, serif";
+    ctx.fillText("Fig. 1",124,181);
+    ctx.restore();
+    // Wooden spars sit above the typeset sheet.
+    for(const [ink,width] of [["#262626",7],["#e5e5e5",2]]) {
+      stroke(p=>{
+        p.moveTo(275,181);p.lineTo(555,289);
+        p.moveTo(517,98);p.lineTo(434,239);p.lineTo(213,429);
+      },ink,width);
+    }
+  }
+  // The three strips travel whole numbers of repeats per scene. Draw them
+  // once, including the blades that cross the seam, then scroll the textures.
+  const strips = [];
+  function landscape() {
+    let seed = 7819;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    function strip(width, top, repeats, ridge, blades, size, brightness, tree = false) {
+      const tile = document.createElement("canvas");
+      tile.width = width;
+      tile.height = 555 - top;
+      const pen = tile.getContext("2d");
+      pen.translate(0,-top);
+      pen.lineCap = "round";
+      const height = x => ridge(tau*x/width);
+      // Hide the far side of each hill behind the next ridge.
+      pen.beginPath();
+      pen.moveTo(0,555);
+      for(let x=0;x<=width;x++) pen.lineTo(x,height(x));
+      pen.lineTo(width,555);
+      pen.fillStyle = "#020202";
+      pen.fill();
+      if (tree) {
+        const x = 1620;
+        pen.drawImage(atlas,1526,566,218,140,x-114,height(x)-138,218,140);
       }
+      function mark(x,y,dx,dy,alpha,lineWidth) {
+        pen.strokeStyle = "rgba(255,255,255," + alpha + ")";
+        pen.lineWidth = lineWidth;
+        pen.beginPath();
+        const blade = start => {
+          pen.moveTo(start,y);
+          pen.quadraticCurveTo(start+dx*.39,y+dy*.7,start+dx,y+dy);
+        };
+        blade(x);
+        if (x < 48) blade(x+width);
+        if (x > width-48) blade(x-width);
+        pen.stroke();
+      }
+      for(let i=0;i<blades;i++) {
+        const x = random()*width;
+        const depth = random()**2;
+        const y = height(x) + depth*size*2.6;
+        const length = size*(.16 + random()**3);
+        const shade = brightness*(.25+.75*random())*(1-.8*depth);
+        const dx = length*(.23+random()*.96);
+        mark(x,y,dx,-length,shade,.55+random()*.9);
+        if (i%4===0) mark(x,y,dx*.32,-length*.7,shade*.66,.7);
+      }
+      for (let i=0;i<width/(top > 360 ? 5 : 2);i++) {
+        const x = random()*width;
+        mark(x,height(x)+random()*4,random()*16+2,-random()*4,brightness*.48,1);
+      }
+      strips.push({pattern:ctx.createPattern(tile,"repeat-x"), width, top, repeats});
+    }
+    strip(1848,202,1, a=>405-39*cos(a+.62)+8*sin(2*a),4200,8,.61,true);
+    strip(2070,329,2, a=>447-38*cos(a-1.05)+6*sin(3*a),3550,14,.72);
+    strip(travel/4,369,4, a=>493+2*sin(7*a)+2*sin(12*a),2250,19,.73);
+    strip(travel/4,420,4, a=>531+8*sin(6*a)+5*cos(12*a),1740,31,.85);
+  }
+  function scrollStrip(layer,t,offset) {
+    const {pattern,width,top,repeats} = strips[layer];
+    const shift = (offset - width*repeats*t/period) % width;
+    ctx.save();
+    ctx.translate(shift,top);
+    ctx.fillStyle = pattern;
+    ctx.fillRect(-shift,0,1774,555-top);
+    ctx.restore();
+  }
+  function flowers(t,wind,offset) {
+    // Each plant stays rooted in the same tuft for the entire pass.
+    const width = travel/4;
+    for(let i=0;i<54;i++) {
+      const x = ((i*397+69*sin(17*i)+148+offset-speed*t)%width+width)%width-95;
+      if(x>1850) continue;
+      const y = 531+7*sin(i*4);
+      const h = 18+16*(1+sin(i*1.7)) + (i%9===0 ? 28 : 0);
+      const bend = (4+wind*6)*sin(t*frequency*10+i*2.3) + h*.31;
+      stroke(p=>{p.moveTo(x,y);p.quadraticCurveTo(x+4,y-h*.58,x+bend,y-h)}, "#bbb",1.3);
+      stroke(p=>{p.moveTo(x+3,y-h*.28);p.quadraticCurveTo(x+13,y-h*.63,x+20,y-h*.6)}, "#949494",1);
+      ctx.save();
+      ctx.translate(x+bend,y-h);
+      ctx.rotate(bend*.03);
+      if(i%3===0) {
+        const size = (i%9===0 ? 33 : 19) + 6*cos(i*3.4);
+        ctx.drawImage(atlas, 237,771,48,29,-size/2,-size*.3,size,size*.6);
+      } else {
+        for(let j=0;j<6;j++) {
+          ctx.rotate(tau/6);
+          stroke(p=>{p.moveTo(0,1);p.lineTo(0,4)}, "#ddd",1.7);
+        }
+      }
+      ctx.restore();
     }
   }
   function birds(t) {
@@ -217,7 +337,10 @@
     const gust = Math.max(0,Math.min(1,(clock-gustStart)/2.7));
     const wind = sin(Math.PI*gust)**2;
     const x = 1110 + 44*sin(tau*t/13.2);
-    meadow(t,wind);
+    const offset = x - 1110;
+    scrollStrip(0,t,offset*.2);
+    scrollStrip(1,t,offset*.45);
+    scrollStrip(2,t,offset);
     birds(t);
     fly(t,wind);
     runner(t,x,(handX,handY) => {
@@ -227,17 +350,8 @@
         p.quadraticCurveTo((kiteX+handX)/2,(kiteY+handY)/2+sag,handX,handY);
       },"#bdbdbd",1.65);
     });
-    // Passing grass tracks the planted foot, while distant hills stay still.
-    for(let i=0;i<46;i++) {
-      const dx = ((i*13.7-speed*t)%630+630)%630-315;
-      const y = 494+9*sin(i*29);
-      ctx.globalAlpha = .7 * Math.max(0,1-(dx/315)**2);
-      stroke(p=>{
-        p.moveTo(x+dx,y);
-        p.lineTo(x+dx+7,y-4-4*cos(i*8));
-      },"#ccc",1.4);
-    }
-    ctx.globalAlpha = 1;
+    flowers(t,wind,offset);
+    scrollStrip(3,t,offset);
   }
   function request() {
     if (onscreen && !document.hidden && torso && !frame) frame = requestAnimationFrame(render);
