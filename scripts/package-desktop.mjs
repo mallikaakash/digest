@@ -66,6 +66,7 @@ const notices = new Set([fs.readFileSync("desktop/notices/Excalidraw-LICENSE", "
 function scan(dir) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, f.name);
+    if (/\.(gguf|safetensors|onnx|partial)$/i.test(f.name)) throw Error("Unexpected model file in package: " + full);
     if (/^\.env|^secrets\.json$|\.(db|sqlite|sqlite3)(-.*)?$|\.pdf$|\.pem$|\.key$/i.test(f.name))
       throw Error("Private file in package: " + full);
     if (f.isSymbolicLink()) {

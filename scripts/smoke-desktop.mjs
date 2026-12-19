@@ -1,3 +1,4 @@
+import { createServer } from "node:http";
 import { releasePath } from "./desktop-target.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
@@ -81,6 +82,30 @@ async function check(first) {
         );
         const { id } = await api("papers", { method: "POST", body: form });
         assert.equal((await api("papers/" + id + "/ingest", { method: "POST" })).status, "ready");
+        // Exercise the packaged image renderer on CI without downloading weights.
+        if (process.env.GITHUB_ACTIONS === "true") {
+          const options = {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:1})};
+          const route = "papers/" + id + "/vision";
+          const unavailable = await fetch(url.origin+"/api/v1/"+route,options);
+          assert.equal(unavailable.status,422);
+          assert.match((await unavailable.json()).error.message,/local vision model/);
+          let rendered = false;
+          const probe = createServer(async(req,res)=>{
+            res.setHeader("Content-Type","application/json");
+            if(req.url==="/v1/models")return res.end(JSON.stringify({data:[{id:"digest-vision"}]}));
+            let body="";
+            for await (const data of req) body+=data;
+            rendered = JSON.parse(body).messages[1].content[0].image_url.url.startsWith("data:image/png;base64,iVBOR");
+            res.end(JSON.stringify({choices:[{message:{content:"NONE"}}]}));
+          });
+          probe.listen(8091,"127.0.0.1");
+          try {
+            await once(probe,"listening");
+            await api(route,options);
+            assert.ok(rendered);
+            console.log("Optional vision absent and packaged PDF renderer passed");
+          }finally{probe.close();}
+        }
         const guide = await api("papers/" + id + "/guide");
         assert.match(guide[0].excerpt.quote, /fixture/i);
         assert.equal(guide[0].excerpt.paperId, id);
