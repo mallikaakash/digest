@@ -1,0 +1,60 @@
+name: Publish verified desktop release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful desktop workflow run for a version tag
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release provenance and all four native smoke tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          tag=$(jq -er 'select(.event=="push" and .path==".github/workflows/desktop.yml" and .conclusion=="success") | .head_branch' "$RUNNER_TEMP/run.json")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-list -1 "$tag")" = "$(jq -r .head_sha "$RUNNER_TEMP/run.json")"
+          git merge-base --is-ancestor "$tag" HEAD
+          test "v$(git show "$tag:package.json" | jq -r .version)" = "$tag"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" | jq -e '
+            [.jobs[] | select(.conclusion=="success" and any(.steps[]; .name=="Run node scripts/smoke-desktop.mjs" and .conclusion=="success")) | .name] | sort ==
+            ["package (macos-15)","package (macos-15-intel)","package (ubuntu-22.04)","package (windows-2022)"]'
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: Verify installer checksums and publish the tagged files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --dir "$RUNNER_TEMP/packages"
+          mkdir output
+          version=${TAG#v}
+          for pair in macos-15:darwin-arm64.pkg macos-15-intel:darwin-x64.pkg ubuntu-22.04:linux-x64.deb windows-2022:win32-x64.exe; do
+            file="Digest-$version-${pair#*:}"
+            dir="$RUNNER_TEMP/packages/Digest-${pair%:*}"
+            test -s "$dir/$file"
+            digest=$(sha256sum "$dir/$file" | cut -d' ' -f1)
+            test "$(cat "$dir/$file.sha256")" = "$digest  $file"
+            jq -e --arg name "$file" --arg hash "$digest" --argjson bytes "$(stat -c %s "$dir/$file")" '.filename==$name and .sha256==$hash and .bytes==$bytes' "$dir/$file.json"
+            cp "$dir/$file" "$dir/$file.sha256" output/
+          done
+          file="Digest-$version-source.zip"
+          git archive --format=zip --prefix="Digest-$version/" -o "output/$file" "$TAG"
+          (cd output && unzip -tq "$file" && sha256sum "$file" > "$file.sha256" && sha256sum --check *.sha256)
+          gh release create "$TAG" output/* --verify-tag --title "Digest $version" --notes-file "docs/releases/$TAG.md" --draft
+          gh release edit "$TAG" --draft=false --latest
