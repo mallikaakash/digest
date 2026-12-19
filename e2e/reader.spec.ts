@@ -37,32 +37,51 @@ test.describe("paper reader", () => {
     await page.getByText("Ask about the evidence").click();
     await expect(page.getByTestId("chat-composer-input")).toHaveValue(/main claim/);
     await page.getByRole("button", { name: "Add to GitHub" }).click();
-    await expect(page.getByLabel("GitHub token")).toHaveAttribute("type", "password");
+    const app = await page.getByRole("button", { name: "Connect GitHub" }).isVisible();
+    if (app) {
+      await page.route("**/api/v1/github", (route) => {
+        const { action } = route.request().postDataJSON();
+        return route.fulfill({
+          json:
+            action === "start"
+              ? { handle: "pending", userCode: "TEST-CODE", interval: 1 }
+              : { handle: "connected", repository: "reader/digest-papers" },
+        });
+      });
+      await page.getByRole("button", { name: "Connect GitHub" }).click();
+      await expect(page.getByText("TEST-CODE")).toBeVisible();
+      await expect(page.getByText("Connected to", { exact: false })).toBeVisible();
+    } else await expect(page.getByLabel("GitHub token")).toHaveAttribute("type", "password");
     let requests = 0;
     await page.route(`**/api/v1/papers/${id}/archive`, async (route) => {
       const data = route.request().postDataJSON();
+      if (app) {
+        expect(data.handle).toBe("connected");
+        expect(data.token).toBeUndefined();
+      }
       requests++;
       expect(data.confirmation).toBe(requests === 1 ? undefined : "checked");
       await route.fulfill({
         json: {
-          repository: "reader/library",
+          repository: "reader/digest-papers",
           private: true,
           files: [{ name: "study.json", size: 60 }],
           confirmation: "checked",
-          url: requests === 2 ? "https://github.com/reader/library" : undefined,
+          url: requests === 2 ? "https://github.com/reader/digest-papers" : undefined,
         },
       });
     });
-    await page.getByLabel("Existing repository").fill("reader/library");
-    await page.getByLabel("GitHub token").fill("test-only");
+
+    if (!app) await page.getByLabel("GitHub token").fill("test-only");
     await page.getByRole("button", { name: "Preview", exact: true }).click();
-    await expect(page.getByText("Private · reader/library")).toBeVisible();
+    await expect(page.getByText("Private · reader/digest-papers")).toBeVisible();
     expect(requests).toBe(1);
     await page.getByRole("button", { name: "Save snapshot" }).click();
     await expect(page.getByText("Saved to GitHub")).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
     await page.getByRole("button", { name: "Update GitHub" }).click();
-    await expect(page.getByLabel("GitHub token")).toHaveValue("");
+    if (app) await page.getByRole("button", { name: "Disconnect" }).click();
+    else await expect(page.getByLabel("GitHub token")).toHaveValue("");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     const fileResponse = await request.get(`/api/v1/papers/${id}/file`);
     expect(fileResponse.status()).toBe(200);
@@ -104,7 +123,8 @@ test.describe("paper reader", () => {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          content: "The fixture mentions ingest text for testing.",
+          content:
+            "**The fixture mentions ingest** text for testing.\n\n|Method|Score|\n|---|---|\n|Baseline|3|\n\n$x^2$",
           citations: [
             {
               paperId: id,
@@ -128,6 +148,33 @@ test.describe("paper reader", () => {
     await expect(assistant).toBeVisible();
     await expect(assistant).toContainText("fixture mentions ingest");
 
+    await expect(assistant.locator("strong").first()).toContainText("fixture mentions ingest");
+    await expect(assistant.locator("table")).toContainText("Baseline");
+    await expect(assistant.locator(".katex")).toBeVisible();
+    await expect(assistant.getByText("Digest ingest fixture text")).toBeHidden();
+    await assistant.locator("summary").click();
+    await expect(assistant.getByText("Digest ingest fixture text", { exact: false })).toBeVisible();
+    await page.getByLabel("Answer source").selectOption("vision");
+    await page.route(`**/api/v1/papers/${id}/chat`, async (route) => {
+      expect(route.request().postDataJSON().visionPage).toBe(1);
+      await route.fulfill({
+        json: {
+          content: "Reading from plot",
+          citations: [
+            {
+              chunkId: "image-page",
+              paperId: id,
+              page: 1,
+              section: "Original page image",
+              quote: "Open the page",
+            },
+          ],
+        },
+      });
+    });
+    await page.getByTestId("chat-composer-input").fill("Read this chart");
+    await page.getByTestId("chat-send").click();
+    await expect(page.getByText("Reading from plot")).toBeVisible();
     const consoleErrors: string[] = [];
     page.on("pageerror", (err) => consoleErrors.push(err.message));
 

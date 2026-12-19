@@ -62,7 +62,7 @@ export async function getEffectiveEmbeddingSettings(): Promise<EffectiveEmbeddin
     row?.embeddingProvider ??
     (process.env.OPENAI_EMBEDDING_MODEL && readApiKeyFromEnv() ? "openai_compatible" : "local");
   if (embeddingProvider === "local")
-    return { embeddingProvider, embeddingBaseUrl: "", embeddingModel: "local-terms-v1", apiKey: null };
+    return { embeddingProvider, embeddingBaseUrl: "", embeddingModel: "sqlite-fts5-bm25", apiKey: null };
   const ollama = embeddingProvider === "ollama";
   const embeddingBaseUrl =
     row?.embeddingBaseUrl ||

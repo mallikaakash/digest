@@ -183,3 +183,87 @@
   align-items: center;
   gap: 6px;
 }
+.messages .assistantMessage {
+  border: 0;
+  margin: 0 0 22px;
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.messages .userMessage {
+  margin: 12px 0 16px auto;
+  width: fit-content;
+  max-width: 92%;
+  padding: 9px 13px;
+}
+.panel .messages p {
+  padding: 0;
+  color: var(--fg);
+  font-size: 0.93rem;
+  line-height: 1.62;
+}
+.panel .assistantMessage p {
+  white-space: normal;
+  margin: 0.6em 0;
+}
+.panel .citationRow {
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+}
+.panel .citationChip {
+  margin: 0;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.evidence {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.evidence[open] {
+  width: 100%;
+  margin-top: 6px;
+}
+.evidence summary {
+  cursor: pointer;
+  padding: 5px;
+}
+.panel .evidence button {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  text-align: left;
+  background: var(--surface);
+  line-height: 1.55;
+  padding: 10px;
+}
+.evidence span {
+  display: block;
+  color: var(--muted);
+}
+.panel .composer {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 10px 14px;
+}
+.panel .composer textarea {
+  grid-row: 1;
+  grid-column: 1/-1;
+  min-height: 3rem;
+  max-height: 24vh;
+}
+.panel .research {
+  display: flex;
+  padding: 0;
+}
+.answerSource {
+  justify-self:start;
+  max-width:100%;
+  padding:6px 8px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  color:var(--fg);
+  border-radius:8px;
+  font:inherit;
+  font-size:0.82rem;
+}

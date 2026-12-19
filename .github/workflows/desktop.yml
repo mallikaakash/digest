@@ -26,6 +26,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: pnpm test
       - run: pnpm package:desktop
+        env:
+          NEXT_PUBLIC_DIGEST_GITHUB_CLIENT_ID: ${{ vars.NEXT_PUBLIC_DIGEST_GITHUB_CLIENT_ID }}
+          NEXT_PUBLIC_DIGEST_GITHUB_APP_SLUG: ${{ vars.NEXT_PUBLIC_DIGEST_GITHUB_APP_SLUG }}
       - run: node scripts/smoke-desktop.mjs
       - uses: actions/upload-artifact@v4
         with:

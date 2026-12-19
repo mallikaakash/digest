@@ -30,7 +30,7 @@ Digest opens your library in your default browser. The app runs on your computer
 1. Open **Library → Add paper**. Upload a PDF or paste an arXiv, Hugging Face, PDF or article link. Leave indexing on to search the text later.
 2. Open the paper and select a passage. Highlight it, add a comment, or bookmark the page. Use **Canvas** to sketch a diagram beside the text.
 3. Open **Notes** to return to a saved passage or edit an annotation. Your original PDF stays unchanged.
-4. Search the library by title, arXiv ID, or words from an indexed passage. Image-only scans need OCR before you can select or search their text.
+4. Search the library by title, arXiv ID, or words from an indexed passage. Use Read visuals to index image-only scans.
 
 ## Study guides and web imports
 
@@ -39,11 +39,19 @@ Digest opens your library in your default browser. The app runs on your computer
 - **Study guide** opens in Chat after indexing. It highlights key passages locally and links back to their pages. Reindex older papers to detect headings. Sections without clear headings use page numbers. Choose **Explain section** or explain all remaining sections to send selected extracts to your configured model. Check each explanation against the cited text.
 - **Research** asks the model to plan up to three extra searches within the current paper before answering. Recent exchanges provide context for follow-ups. Paper chat and detailed explanations are saved locally.
 
+### Read figures and tables locally
+
+Run [local vision](docs/VISION.md) to ask questions about a rendered PDF page, or use **Read visuals** to index figures, tables, equations and scans. Qwen3-VL runs separately on your laptop. The first download is about 2.95 GB. Verify numeric answers against the linked page.
+
+### Read and return
+
+Zoom into either column with Ctrl or Command plus the wheel. Digest remembers the last page in a single paper and offers a recall prompt for a saved highlight. Chat renders Markdown, tables and math. Select a page number to jump or expand **Evidence** to inspect the excerpts. [See the reading workflow and AI architecture](docs/READING.md).
+
 ### Keep a GitHub archive
 
-Open **Add to GitHub** in a paper. Enter an initialized repository as `owner/name`, or choose to create a private repository on your account. Use a fine-grained token with Contents write permission. Creating a repository also needs Administration write permission and access to the new repository. Digest clears the token when the dialog closes.
+Choose **Add to GitHub** in a paper or comparison. Use your personal `digest-papers` repository. Builds configured with the GitHub App support browser authorization. Other builds offer a fine-grained token form. [Set up GitHub and check permissions](docs/GITHUB.md).
 
-Add your takeaway, then preview the destination and files. Check the visibility, sharing rights and any sensitive source links before confirming. Each save updates `papers/<paper-id>/` with the PDF, a readable README and a JSON snapshot of the guide, notes, page drawings, paper chat, goals and quiz history. Shared canvases, comparisons and unsaved drafts stay out of the archive. Git retains previous versions. Saves are manual and one-way. Your working library stays on your computer.
+Preview the destination and files before confirming. Paper snapshots include the PDF, source, guide, notes, page drawings, paper chat, goals and quizzes. Comparison snapshots include each paper and the shared conversation. Git retains earlier revisions. Saves are manual and one-way.
 
 ## Annotate and draw in the new reader
 
@@ -65,9 +73,9 @@ In **Settings**, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio, or a c
 
 ## Privacy and offline use
 
-Local PDFs, notes, drawings, and built-in word search work offline. Downloading a paper from arXiv requires internet access.
+Local PDFs, notes, drawings, and ranked full-text search work offline. Downloading a paper from arXiv requires internet access.
 
-When you choose a hosted model, Digest sends your question and relevant passages to that provider. Search is configured separately. Keep **Built-in word search** to index locally. Remote embedding services receive paper text and search queries. Reindex existing papers after switching search models.
+When you choose a hosted model, Digest sends your question and relevant passages to that provider. Search is configured separately. Keep **Ranked full-text search** to index locally. Remote embedding services receive paper text and search queries. Reindex existing papers after switching search models.
 
 Digest stores saved API keys in an unencrypted file on your computer. Protect your user account and backups.
 

@@ -34,13 +34,8 @@ describe("provider setup", () => {
     const fetcher = vi.fn();
     expect((await getEffectiveLlmSettings()).llmProvider).toBe("disabled");
     const provider = await resolveEmbeddingProvider(fetcher);
-    const [a, b, c] = await provider.embedDocuments([
-      "machine learning",
-      "learning machine",
-      "particle physics",
-    ]);
-    expect(a).toEqual(b);
-    expect(a).not.toEqual(c);
+    expect(provider.lexicalOnly).toBe(true);
+    await expect(provider.embedDocuments(["example"])).rejects.toThrow("no embeddings");
     expect(fetcher).not.toHaveBeenCalled();
   });
   it("routes independent credentials without exposing or forwarding them", async () => {
@@ -60,7 +55,9 @@ describe("provider setup", () => {
     const fetcher = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       const chat = String(url).endsWith("/chat/completions");
       expect(String(url)).toBe(
-        chat ? "https://openrouter.ai/api/v1/chat/completions" : "https://vectors.example/v1/embeddings",
+        chat
+          ? "https://openrouter.ai/api/v1/chat/completions"
+          : "https://vectors.example/v1/embeddings",
       );
       expect(new Headers(init?.headers).get("authorization")).toBe(
         chat ? "Bearer test-chat-secret" : "Bearer test-vector-secret",
@@ -106,8 +103,8 @@ describe("provider setup", () => {
   });
   it("rejects cross-site settings changes and insecure remote keys", async () => {
     expect((await patch({ llmProvider: "disabled" }, "https://outside.example")).status).toBe(403);
-    expect((await patch({ chatBaseUrl: "http://outside.example/v1", chatApiKey: "key" })).status).toBe(
-      400,
-    );
+    expect(
+      (await patch({ chatBaseUrl: "http://outside.example/v1", chatApiKey: "key" })).status,
+    ).toBe(400);
   });
 });

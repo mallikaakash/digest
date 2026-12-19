@@ -13,17 +13,41 @@ import { Quiz } from "./quiz";
 import { StudyGoalsPanel } from "./study-goals-panel";
 import s from "./reader-workspace.module.css";
 
-type Paper = { id: string; title: string; status: IngestStatus; marks: Mark[] };
+type Paper = { id: string; title: string; status: IngestStatus; lastPage?: number; marks: Mark[] };
 type Props = { initial: string; papers: Paper[]; session?: string; history: ChatMessage[] };
 type Change = { before?: Mark; after?: Mark };
 export function ReaderWorkspace({ initial, papers, session, history }: Props) {
   const router = useRouter();
   const [id, setId] = useState(initial);
   const paper = papers.find((p) => p.id === id)!;
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(session ? 1 : (paper.lastPage ?? 1));
+  const previousPage = useRef(page);
+  useEffect(() => {
+    if (session || page === previousPage.current) return;
+    const persist = () => {
+      if (page === previousPage.current) return;
+      previousPage.current = page;
+      const secret = sessionStorage.getItem("digest-secret");
+      void fetch("/api/v1/papers/" + id + "/progress", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(secret ? { Authorization: "Bearer " + secret } : {}),
+        },
+        body: JSON.stringify({ page }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    const timer = window.setTimeout(persist, 350);
+    window.addEventListener("pagehide", persist);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", persist);
+    };
+  }, [id, page, session]);
   const [tab, setTab] = useState("Chat");
   const [hidden, hide] = useState(false);
-  const [size, resize] = useState(365);
+  const [size, resize] = useState(410);
   const [prompt, ask] = useState<{ text: string }>();
   const [all, setAll] = useState<Record<string, Mark[]>>(() =>
     Object.fromEntries(papers.map((p) => [p.id, p.marks])),
@@ -210,7 +234,21 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
         )}
         <div hidden={tab !== "Chat"} className={s.pane}>
           <PaperChatPanel
+            page={page}
             paperId={id}
+            onRecall={(m) => viewer.current?.open(m, false)}
+            recall={
+              !session
+                ? marks
+                    .filter(
+                      (m) =>
+                        m.kind === "Highlight" &&
+                        m.quote &&
+                        paper.marks.some((saved) => saved.id === m.id),
+                    )
+                    .at(-1)
+                : undefined
+            }
             enabled={ready}
             onCitationClick={jump}
             prompt={prompt}

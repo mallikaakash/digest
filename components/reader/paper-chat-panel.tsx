@@ -5,6 +5,8 @@ import { FormEvent, useState, useEffect, useRef } from "react";
 import type { ChatCitation } from "@/lib/chat/types";
 
 import { localFetch } from "@/components/api";
+import { Formatted } from "./notebook";
+import { VisualIndex } from "./visual-index";
 import { StudyGuide } from "./study-guide";
 import styles from "./paper-chat-panel.module.css";
 
@@ -15,6 +17,9 @@ export type ChatMessage = {
 };
 
 type PaperChatPanelProps = {
+  page: number;
+  recall?: import("@/lib/annotations").Mark;
+  onRecall: (m: import("@/lib/annotations").Mark) => void;
   paperId: string;
   prompt?: { text: string };
   session?: string;
@@ -25,6 +30,9 @@ type PaperChatPanelProps = {
 };
 
 export function PaperChatPanel({
+  page,
+  recall,
+  onRecall,
   paperId,
   enabled,
   onCitationClick,
@@ -34,12 +42,15 @@ export function PaperChatPanel({
   history,
 }: PaperChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(history);
+  const [vision, setVision] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [research, setResearch] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const input = useRef<HTMLTextAreaElement>(null);
+  const initialMessages = useRef(history);
   const log = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (prompt) {
@@ -48,8 +59,13 @@ export function PaperChatPanel({
     }
   }, [prompt]);
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [messages, sending]);
+    const el = log.current;
+    if (!el || (messages === initialMessages.current && (recall || !messages.length))) return;
+    const answer = el.lastElementChild;
+    if (messages.at(-1)?.role === "assistant" && answer) {
+      el.scrollTop += answer.getBoundingClientRect().top - el.getBoundingClientRect().top - 14;
+    } else el.scrollTop = el.scrollHeight;
+  }, [messages, sending, recall]);
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
@@ -68,7 +84,11 @@ export function PaperChatPanel({
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ message: text, research }),
+          body: JSON.stringify({
+            message: text,
+            research,
+            visionPage: vision && !session ? page : undefined,
+          }),
         },
       );
       const body = (await response.json()) as {
@@ -113,16 +133,27 @@ export function PaperChatPanel({
       </header>
 
       <div ref={log} className={styles.messages} data-testid="chat-message-list">
+        {recall && (
+          <details className={styles.guide}>
+            <summary>What did you mark on page {recall.page}?</summary>
+            <p>{recall.quote}</p>
+            <button onClick={() => onRecall(recall)}>Return to highlight ↗</button>
+          </details>
+        )}
         {enabled && !session && (
-          <StudyGuide
-            id={paperId}
-            expanded={!messages.length}
-            jump={onCitationClick}
-            ask={(q) => {
-              setDraft(q);
-              input.current?.focus();
-            }}
-          />
+          <>
+            <VisualIndex key={paperId} id={paperId} done={() => setRevision((n) => n + 1)} />
+            <StudyGuide
+              key={revision}
+              id={paperId}
+              expanded={!messages.length}
+              jump={onCitationClick}
+              ask={(q) => {
+                setDraft(q);
+                input.current?.focus();
+              }}
+            />
+          </>
         )}
         {messages.length === 0 && session ? (
           <p className={styles.empty}>Ask a question about methods, claims, or definitions.</p>
@@ -135,10 +166,18 @@ export function PaperChatPanel({
                 message.role === "assistant" ? "chat-message-assistant" : "chat-message-user"
               }
             >
-              <p className={styles.messageBody}>{message.content}</p>
+              {message.role === "assistant" ? (
+                <Formatted text={message.content} />
+              ) : (
+                <p className={styles.messageBody}>{message.content}</p>
+              )}
               {message.citations && message.citations.length > 0 ? (
                 <div className={styles.citationRow}>
-                  {message.citations.map((citation) => (
+                  {[
+                    ...new Map(
+                      message.citations.map((c) => [c.paperId + ":" + c.page, c]),
+                    ).values(),
+                  ].map((citation) => (
                     <button
                       key={citation.chunkId}
                       title={citation.quote}
@@ -152,10 +191,23 @@ export function PaperChatPanel({
                           Paper {papers.findIndex((p) => p.id === citation.paperId) + 1} ·{" "}
                         </strong>
                       )}
-                      {citation.page ? `p.${citation.page}` : "cite"} ·{" "}
-                      {citation.quote.slice(0, 72)}
+                      {citation.page ? `p. ${citation.page}` : "Source"} ↗
                     </button>
                   ))}
+                  <details className={styles.evidence}>
+                    <summary>Evidence ({message.citations.length})</summary>
+                    {message.citations.map((c) => (
+                      <button key={c.chunkId} onClick={() => onCitationClick(c)}>
+                        <strong>
+                          {session
+                            ? "Paper " + (papers.findIndex((p) => p.id === c.paperId) + 1) + " · "
+                            : ""}
+                          p. {c.page ?? "?"} {c.section}
+                        </strong>
+                        <span>{c.quote}</span>
+                      </button>
+                    ))}
+                  </details>
                 </div>
               ) : null}
             </article>
@@ -165,7 +217,11 @@ export function PaperChatPanel({
 
       {sending && (
         <p role="status">
-          {research ? "Checking related passages and limitations…" : "Reading passages…"}
+          {vision
+            ? "Reading the page image locally…"
+            : research
+              ? "Checking related passages and limitations…"
+              : "Reading passages…"}
         </p>
       )}
       {error ? (
@@ -176,15 +232,20 @@ export function PaperChatPanel({
 
       <form className={styles.composer} onSubmit={sendMessage}>
         {!session && (
-          <label className={styles.research}>
-            <input
-              type="checkbox"
-              checked={research}
-              disabled={sending}
-              onChange={(e) => setResearch(e.target.checked)}
-            />{" "}
-            Research · up to 3 extra searches
-          </label>
+          <select
+            aria-label="Answer source"
+            className={styles.answerSource}
+            disabled={sending}
+            value={vision ? "vision" : research ? "research" : "paper"}
+            onChange={(e) => {
+              setVision(e.target.value === "vision");
+              setResearch(e.target.value === "research");
+            }}
+          >
+            <option value="paper">Paper</option>
+            <option value="research">Research</option>
+            <option value="vision">Page {page} · local vision</option>
+          </select>
         )}
         <textarea
           ref={input}
@@ -201,11 +262,13 @@ export function PaperChatPanel({
             enabled
               ? session
                 ? "Ask across these papers…"
-                : "Ask about this paper…"
+                : vision
+                  ? "Ask about the image on page " + page + "…"
+                  : "Ask about this paper…"
               : "Ingest must finish before chat"
           }
           disabled={!enabled || sending}
-          rows={3}
+          rows={2}
           data-testid="chat-composer-input"
         />
         <button

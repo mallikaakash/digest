@@ -24,6 +24,10 @@ export default async function PaperReaderPage({ params, searchParams }: Props) {
     return {
       id: p.id,
       title: p.title,
+      lastPage: (
+        db.prepare("SELECT page FROM reading_progress WHERE paper_id=?").get(p.id) as
+          { page: number } | undefined
+      )?.page,
       status: p.ingestStatus,
       marks: rows.map((r) => JSON.parse(r.body) as Mark),
     };
@@ -44,16 +48,19 @@ export default async function PaperReaderPage({ params, searchParams }: Props) {
           ← Library
         </Link>
         <h1 className={styles.title}>{session ? "Compare papers" : papers[0].title}</h1>
-        {!session && (
-          <Archive
-            id={id}
-            previous={
-              db
-                .prepare("SELECT repository,url,reflection FROM paper_archives WHERE paper_id=?")
-                .get(id) as { repository: string; url: string; reflection: string } | undefined
-            }
-          />
-        )}
+
+        <Archive
+          key={session || id}
+          session={session}
+          id={id}
+          previous={
+            session
+              ? undefined
+              : (db
+                  .prepare("SELECT repository,url,reflection FROM paper_archives WHERE paper_id=?")
+                  .get(id) as { repository: string; url: string; reflection: string } | undefined)
+          }
+        />
         <Link href="/settings">Settings</Link>
       </header>
       <main className={styles.main}>

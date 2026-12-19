@@ -1,5 +1,13 @@
 "use client";
-import { useEffect, useImperativeHandle, useRef, useState, type Ref, type MouseEvent } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type MouseEvent,
+} from "react";
 import dynamic from "next/dynamic";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
@@ -33,7 +41,7 @@ import type { Mark, Point } from "@/lib/annotations";
 import { requestJson } from "@/components/api";
 import type { ChatAssistantMessage } from "@/lib/chat/types";
 import { clearDraft, restoreDrafts } from "./drafts";
-import { Palette, NoteEditor, colors } from "./notebook";
+import { Formatted, Palette, NoteEditor, colors } from "./notebook";
 import { newMark, usePassage, Floating } from "./selection";
 import { PdfPage, W, hitMark, paint, renderSheet } from "./pdf-page";
 import {
@@ -234,7 +242,7 @@ export function PdfViewer({
     if (!pdf || jumped.current) return;
     jumped.current = true;
     const params = new URLSearchParams(location.search);
-    const n = Number(params.get("page")) || current.current;
+    const n = Math.max(1, Math.min(pdf.numPages, Number(params.get("page")) || current.current));
     if (n > 1 || params.has("mark"))
       jump(
         n,
@@ -258,17 +266,69 @@ export function PdfViewer({
       if (pages.length && lo + 1 !== current.current) go(lo + 1);
     });
   }
-  function resize(next: number, wide = margin) {
-    const root = desk.current!,
-      page = pageEl(pageNumber);
-    const offset = (root.scrollTop - (page?.offsetTop || 0)) / scale;
+  // Keep the document point under the pointer fixed across a React layout change.
+  const anchor = useRef<
+    { page: HTMLElement; x: number; y: number; dx: number; dy: number } | undefined
+  >(undefined);
+  const gesture = useRef(1);
+  function resize(next: number, wide = margin, clientX?: number, clientY?: number) {
+    const root = desk.current;
+    if (!root) return;
+    next = Math.max(0.5, Math.min(4, Math.round(next * 100) / 100));
+    if (next === zoom && wide === margin) return;
+    const rect = root.getBoundingClientRect();
+    const x = clientX ?? rect.left + root.clientWidth / 2;
+    const y = clientY ?? rect.top + Math.min(80, root.clientHeight / 2);
+    const page =
+      document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-page]") ??
+      pageEl(current.current);
+    if (page && root.contains(page)) {
+      const bounds = page.getBoundingClientRect();
+      anchor.current = { page, x, y, dx: (x - bounds.left) / scale, dy: (y - bounds.top) / scale };
+    }
     setMargin(wide);
     setZoom(next);
-    requestAnimationFrame(() => {
-      if (page) root.scrollTop = page.offsetTop + (offset * fit * next) / (wide ? 1560 : W);
-      if (next === 1) root.scrollLeft = 0;
-    });
   }
+  useLayoutEffect(() => {
+    const root = desk.current,
+      a = anchor.current;
+    if (!root || !a) return;
+    anchor.current = undefined;
+    const bounds = a.page.getBoundingClientRect();
+    root.scrollLeft = zoom <= 1 ? 0 : root.scrollLeft + bounds.left + a.dx * scale - a.x;
+    root.scrollTop += bounds.top + a.dy * scale - a.y;
+  }, [scale, zoom, margin]);
+  useEffect(() => {
+    const root = desk.current;
+    if (!root || editor) return;
+    function wheel(e: WheelEvent) {
+      if (!(e.ctrlKey || e.metaKey) || !e.deltaY) return;
+      e.preventDefault();
+      const delta =
+        e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? root!.clientHeight : 1);
+      resize(
+        zoom * Math.exp(-Math.max(-60, Math.min(60, delta)) * 0.009),
+        margin,
+        e.clientX,
+        e.clientY,
+      );
+    }
+    function pinch(e: Event) {
+      const event = e as globalThis.MouseEvent & { scale: number };
+      e.preventDefault();
+      if (e.type === "gesturestart") gesture.current = zoom;
+      else if (Number.isFinite(event.scale))
+        resize(gesture.current * event.scale, margin, event.clientX, event.clientY);
+    }
+    root.addEventListener("wheel", wheel, { passive: false });
+    root.addEventListener("gesturestart", pinch, { passive: false });
+    root.addEventListener("gesturechange", pinch, { passive: false });
+    return () => {
+      root.removeEventListener("wheel", wheel);
+      root.removeEventListener("gesturestart", pinch);
+      root.removeEventListener("gesturechange", pinch);
+    };
+  });
   function dismiss() {
     last.current = undefined;
     clear();
@@ -398,6 +458,16 @@ export function PdfViewer({
         return;
       }
       if (e.altKey || e.metaKey || e.ctrlKey) {
+        if (
+          (e.metaKey || e.ctrlKey) &&
+          !e.altKey &&
+          ["+", "=", "-", "0"].includes(e.key) &&
+          (desk.current?.matches(":hover") || e.target.closest('[data-testid="pdf-viewer-root"]'))
+        ) {
+          e.preventDefault();
+          resize(e.key === "0" ? 1 : zoom + (e.key === "-" ? -0.25 : 0.25));
+          return;
+        }
         if (e.key.toLowerCase() === "z") {
           e.preventDefault();
           if (e.shiftKey) redo();
@@ -602,7 +672,12 @@ export function PdfViewer({
         <button title="Fit width" onClick={() => resize(1)}>
           {Math.round(zoom * 100)}%
         </button>
-        <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => resize(zoom + 0.25)}>
+        <button
+          aria-label="Zoom in"
+          title="Zoom in · pinch or Ctrl/⌘ + scroll over the paper"
+          disabled={zoom >= 4}
+          onClick={() => resize(zoom + 0.25)}
+        >
           <Plus />
         </button>
         <form
@@ -981,16 +1056,17 @@ export function PdfViewer({
                 "Explaining this passage…"
               ) : (
                 <>
-                  <p>{explanation.answer.content}</p>
+                  <Formatted text={explanation.answer.content} />
                   {explanation.answer.citations.map((c) => (
                     <button
                       key={c.chunkId}
+                      title={c.quote}
                       onClick={() => {
                         dismiss();
                         jump(c.page || 1);
                       }}
                     >
-                      p. {c.page || 1} · {c.quote}
+                      p. {c.page || 1} ↗
                     </button>
                   ))}
                   <button

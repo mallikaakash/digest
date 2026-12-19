@@ -17,7 +17,7 @@
 | **SQL access** | Migrations in repo | Thin repositories or Drizzle-on-SQLite; **no Postgres / pgvector** in target state |
 | PDF render | pdf.js (client) | Viewer only |
 | PDF text extract | `unpdf` / pdfjs server | Page numbers required for cites |
-| **Embeddings** | Local word vectors, Ollama embedding API or OpenAI-compatible `/embeddings` | Configured alongside chat in settings |
+| **Embeddings** | SQLite FTS5 with BM25, Ollama embedding API or OpenAI-compatible `/embeddings` | Configured alongside chat in settings |
 | **LLM** | Off by default, with Anthropic Messages, Ollama and OpenAI-compatible adapters | JSON response with `content` + `citedChunkIds` |
 | Auth | **None (v1)** | Optional `INSTANCE_SECRET` on mutating routes |
 | Hosting target | **Local Node process** | `pnpm dev` / `pnpm start`; optional homelab with same layout |
@@ -111,8 +111,8 @@ Chat transport adapters live in `lib/llm/adapters.ts`. Each adapter builds heade
 ## Ingest pipeline
 
 ```text
-PDF bytes → text extraction (per page) → section heuristic → chunk (~800 tokens)
-→ compute local term vectors or request embeddings → insert chunks + vectors → paper.ingestStatus = ready
+PDF bytes → text extraction (per page) → section heuristic → sentence-aware chunks (up to 1,800 characters)
+→ index with FTS5 and optionally request embeddings → store passages and optional vectors → paper.ingestStatus = ready
 ```
 
 arXiv path: resolve PDF URL → download to data `papers/{id}.pdf` → same pipeline.

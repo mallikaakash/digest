@@ -180,3 +180,39 @@ test("legacy drawing conversion, margin typing and editable scene download", asy
     "true",
   );
 });
+
+test("zoom holds the right column and the reader resumes on the saved page", async ({ page }) => {
+  await paper(page, "Right column");
+  const sheet = page.locator('[data-page="1"]').first();
+  const before = (await sheet.boundingBox())!;
+  const x = before.x + before.width * 0.8,
+    y = before.y + 120;
+  await sheet.evaluate(
+    (el, { x, y }) =>
+      el.dispatchEvent(
+        new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          ctrlKey: true,
+          deltaY: -40,
+        }),
+      ),
+    { x, y },
+  );
+  await expect
+    .poll(async () => (await sheet.boundingBox())!.width)
+    .toBeGreaterThan(before.width * 1.3);
+  const after = (await sheet.boundingBox())!;
+  expect(Math.abs(after.x + after.width * 0.8 - x)).toBeLessThan(3);
+  expect(Math.abs(after.y + (120 * after.height) / before.height - y)).toBeLessThan(3);
+  await page.getByTitle("Fit width").click();
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/progress") && r.request().postDataJSON()?.page === 2 && r.ok(),
+  );
+  await page.getByLabel("Next page").click();
+  await saved;
+  await page.reload();
+  await expect(page.getByLabel("Page number")).toHaveValue("2");
+});

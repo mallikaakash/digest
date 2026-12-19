@@ -1,4 +1,5 @@
 "use client";
+import { Formatted } from "./notebook";
 import { useEffect, useState, useRef } from "react";
 import { localFetch, requestJson } from "@/components/api";
 import type { Entry } from "@/lib/study/guide";
@@ -114,7 +115,7 @@ export function StudyGuide({
           <summary>
             {i + 1}. {e.title} <small>{e.priority}</small>
           </summary>
-          <p>{e.detail?.content || e.excerpt.quote}</p>
+          {e.detail ? <Formatted text={e.detail.content} /> : <p>{e.excerpt.quote}</p>}
           {(e.detail?.citations || [e.excerpt]).map(source)}{" "}
           {!e.detail && (
             <button disabled={!!busy} onClick={() => generate([e])}>

@@ -66,24 +66,26 @@ describe("multi-paper chat sessions", () => {
     expect(chunkA).toBeDefined();
     expect(chunkB).toBeDefined();
 
+    const citedChunkIds = [chunkA!.id, chunkB!.id];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            choices: [
-              {
-                message: {
-                  content: JSON.stringify({
-                    content: "Paper A and paper B differ on the fixture details.",
-                    citedChunkIds: [chunkA!.id, chunkB!.id],
-                  }),
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      content: "Paper A and paper B differ on the fixture details.",
+                      citedChunkIds,
+                    }),
+                  },
                 },
-              },
-            ],
-          }),
-          { status: 200 },
-        ),
+              ],
+            }),
+            { status: 200 },
+          ),
       ),
     );
 
@@ -105,6 +107,13 @@ describe("multi-paper chat sessions", () => {
       expect(paperIds.has(paperA)).toBe(true);
       expect(paperIds.has(paperB)).toBe(true);
       expect(paperIds.size).toBeGreaterThanOrEqual(2);
+      citedChunkIds[1] = "invented";
+      const { runMultiPaperSessionMessage } = await import("./multi-paper");
+      const rejected = await runMultiPaperSessionMessage(session.sessionId, "Compare the findings");
+      expect(rejected).toMatchObject({
+        ok: true,
+        message: { citations: [], content: expect.stringContaining("couldn’t verify") },
+      });
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,6 +1,7 @@
 import { storeDraft } from "./drafts";
 import { useState } from "react";
 import Markdown from "react-markdown";
+import gfm from "remark-gfm";
 import math from "remark-math";
 import katex from "rehype-katex";
 import "katex/dist/katex.min.css";
@@ -13,7 +14,7 @@ export function Formatted({ text }: { text: string }) {
   return (
     <div className={s.formatted}>
       <Markdown
-        remarkPlugins={[math]}
+        remarkPlugins={[math, gfm]}
         rehypePlugins={[katex]}
         components={{
           img: ({ alt }) => <span>{alt}</span>,

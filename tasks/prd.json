@@ -461,6 +461,29 @@
         "Preview and confirm a repository snapshot, including optional private repository creation, without persisting tokens"
       ],
       "priority":28,"passes":true,"kind":"feature","playbook":"feature"
+    },
+    {
+      "id": "US-029",
+      "title": "Resume reading, zoom into a passage and read grounded answers",
+      "acceptanceCriteria": [
+        "Fit or magnify the PDF at the pointer and restore reading position on return",
+        "Use remark-gfm with the existing Markdown and KaTeX renderer for tables, lists and equations, keeping evidence accessible",
+        "Support opt-in GitHub App device authorization restricted to digest-papers and confirm before uploading"
+      ],
+      "priority": 29,
+      "passes": true,
+      "kind": "feature",
+      "playbook": "feature"
+    },
+    {
+      "id": "US-030",
+      "title": "Local visual paper digestion and ranked offline search",
+      "acceptanceCriteria": [
+        "Use @napi-rs/canvas with unpdf to render PDF pages locally for a loopback vision model",
+        "Preserve page references and distinguish model readings from source text, with resumable page analysis",
+        "Replace hashed search with SQLite FTS5 and retain optional embedding endpoints"
+      ],
+      "priority": 30, "passes": true, "kind": "feature", "playbook": "feature"
     }
   ],
   "backlog": [

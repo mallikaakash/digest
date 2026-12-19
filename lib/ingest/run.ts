@@ -1,3 +1,4 @@
+import { visualDrafts } from "./vision";
 import { getDb } from "@/db";
 import fs from "node:fs/promises";
 
@@ -13,8 +14,9 @@ const EMBED_BATCH_SIZE = 32;
 export type IngestResult =
   { status: "ready"; chunkCount: number } | { status: "failed"; error: string };
 
-async function embedInBatches(texts: string[]): Promise<number[][]> {
+async function embedInBatches(texts: string[]): Promise<(number[] | null)[]> {
   const provider = await getEmbeddingProvider();
+  if (provider.lexicalOnly) return texts.map(() => null);
   const embeddings: number[][] = [];
   for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
     const batch = texts.slice(i, i + EMBED_BATCH_SIZE);
@@ -52,6 +54,7 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
     }
 
     getDb().transaction(() => {
+      const visuals = visualDrafts(paperId);
       deleteChunksForPaper(paperId);
       getDb().prepare("DELETE FROM study_guides WHERE paper_id=?").run(paperId);
       insertChunks(
@@ -64,6 +67,7 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
         })),
       );
 
+      insertChunks(visuals.map((v) => ({ ...v, paperId })));
       updatePaper(paperId, { ingestStatus: "ready", ingestError: null });
     })();
     return { status: "ready", chunkCount: drafts.length };

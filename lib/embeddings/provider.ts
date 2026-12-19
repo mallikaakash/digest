@@ -1,4 +1,3 @@
-import { termVector } from "./local";
 import { loopback } from "@/lib/settings/types";
 import { CHUNK_EMBEDDING_DIMENSIONS } from "@/lib/chunks/constants";
 import { fitEmbeddingDimensions } from "@/lib/embeddings/fit-dimensions";
@@ -6,6 +5,7 @@ import { getEffectiveEmbeddingSettings } from "@/lib/settings/effective";
 import type { EffectiveEmbeddingSettings } from "@/lib/settings/effective";
 
 export type EmbeddingProvider = {
+  lexicalOnly?: boolean;
   embedDocuments(texts: string[]): Promise<number[][]>;
 };
 
@@ -125,7 +125,10 @@ function createOllamaEmbeddingProvider(
             "request_failed",
           );
         }
-        const payload = (await response.json()) as { embeddings?: number[][]; embedding?: number[] };
+        const payload = (await response.json()) as {
+          embeddings?: number[][];
+          embedding?: number[];
+        };
         const vector =
           payload.embeddings?.[0] ??
           payload.embedding ??
@@ -155,7 +158,12 @@ export async function resolveEmbeddingProvider(
   }
 
   if (config.embeddingProvider === "local")
-    return { embedDocuments: async (texts) => texts.map(termVector) };
+    return {
+      lexicalOnly: true,
+      embedDocuments: async () => {
+        throw new EmbeddingProviderError("Full-text search uses no embeddings", "not_configured");
+      },
+    };
   return createOpenAiEmbeddingProvider(config, fetchImpl);
 }
 

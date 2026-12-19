@@ -217,7 +217,7 @@ export function SettingsForm({ initial }: { initial: Settings }) {
               );
             }}
           >
-            <option value="local">Built-in word search · offline</option>
+            <option value="local">Ranked full-text search · offline</option>
             <option value="openai_compatible">OpenAI-compatible embeddings</option>
             <option value="ollama">Ollama embeddings</option>
           </select>

@@ -1,8 +1,11 @@
 "use client";
 import { useRef, useState } from "react";
 import { requestJson } from "@/components/api";
+import { configured } from "@/lib/study/github-config";
+import { GitHubConnect } from "./github-connect";
 import styles from "./archive.module.css";
 type Preview = {
+  folder: string;
   repository: string;
   branch: string;
   private: boolean;
@@ -13,11 +16,15 @@ type Preview = {
 };
 export function Archive({
   id,
+  session,
   previous,
 }: {
   id: string;
+  session?: string;
   previous?: { repository: string; url: string; reflection: string };
 }) {
+  const [open, setOpen] = useState(false);
+  const [handle, setHandle] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const [saved, setSaved] = useState(previous);
   const [preview, setPreview] = useState<Preview>();
@@ -26,7 +33,13 @@ export function Archive({
   const [error, setError] = useState("");
   return (
     <>
-      <button className={styles.launch} onClick={() => dialog.current?.showModal()}>
+      <button
+        className={styles.launch}
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
+      >
         {saved ? "Update GitHub" : "Add to GitHub"}
       </button>
       <dialog
@@ -40,6 +53,8 @@ export function Archive({
           setPreview(undefined);
           setError("");
           setCreate(false);
+          setOpen(false);
+          setHandle("");
           dialog.current?.querySelector("form")?.reset();
         }}
       >
@@ -52,8 +67,10 @@ export function Archive({
             setError("");
             try {
               const result = await requestJson<Preview>("papers/" + id + "/archive", {
-                repository: String(data.get("repository")).trim(),
-                token: String(data.get("token")).trim(),
+                session,
+                ...(configured
+                  ? { handle }
+                  : { repository: "digest-papers", token: String(data.get("token")).trim() }),
                 reflection: data.get("reflection"),
                 create,
                 confirmation: preview?.confirmation,
@@ -82,39 +99,40 @@ export function Archive({
             </a>
           )}
           <fieldset hidden={!!preview} disabled={busy}>
-            <label>
-              <input
-                type="checkbox"
-                checked={create}
-                onChange={(e) => setCreate(e.target.checked)}
-              />{" "}
-              Create a private repository on my account
-            </label>
-            <label>
-              {create ? "New repository name" : "Existing repository"}
-              <input
-                key={String(create)}
-                name="repository"
-                defaultValue={create ? "" : saved?.repository}
-                required
-                placeholder={create ? "reading-notes" : "owner/reading-notes"}
-              />
-            </label>
-            <label>
-              GitHub token
-              <input type="password" autoComplete="off" required name="token" />
-            </label>
-            <small>
-              <a
-                href="https://github.com/settings/personal-access-tokens/new"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Create a fine-grained token ↗
-              </a>{" "}
-              with Contents write access. Creation also needs Administration write access and access
-              to the new repo. Digest uses it for this dialog only.
-            </small>
+            {configured ? (
+              open && <GitHubConnect onChange={setHandle} />
+            ) : (
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={create}
+                    onChange={(e) => setCreate(e.target.checked)}
+                  />{" "}
+                  Create a private digest-papers repository
+                </label>
+                {!create && (
+                  <small>
+                    Use your own initialized <strong>digest-papers</strong> repository.
+                  </small>
+                )}
+                <label>
+                  GitHub token
+                  <input type="password" autoComplete="off" required name="token" />
+                </label>
+                <small>
+                  <a
+                    href="https://github.com/settings/personal-access-tokens/new"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Create a fine-grained token ↗
+                  </a>{" "}
+                  with Contents write access. Creation also needs Administration write access and
+                  access to the new repo. Digest uses it for this dialog only.
+                </small>
+              </>
+            )}
             <label>
               What I learned
               <textarea
@@ -132,7 +150,7 @@ export function Archive({
                 {preview.private ? "Private" : "PUBLIC · anyone can read this"} ·{" "}
                 {preview.repository} {preview.branch}
               </strong>
-              <p>papers/{id}/</p>
+              <p>{preview.folder}/</p>
               {preview.files.map((f) => (
                 <p key={f.name}>
                   {f.name} · {Math.ceil(f.size / 1024)} KB
@@ -140,9 +158,10 @@ export function Archive({
               ))}
               {preview.source && <p>{preview.source}</p>}
               <p>
-                Includes the PDF, source link, saved notes, drawings, guide, paper chat, goals and
-                quizzes. Check sharing rights and any sensitive links. This replaces these three
-                files. Previous versions remain in Git history.
+                Includes the PDF, source link, saved notes, drawings, guide,{" "}
+                {session ? "comparison chat" : "paper chat"}, goals and quizzes. Check sharing
+                rights and any sensitive links. This replaces the listed files. Previous versions
+                remain in Git history.
               </p>
             </div>
           )}
@@ -157,7 +176,7 @@ export function Archive({
               </button>
             )}
             {!preview?.url && (
-              <button disabled={busy}>
+              <button disabled={busy || (configured && !handle)}>
                 {busy
                   ? "Working…"
                   : !preview

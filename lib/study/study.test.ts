@@ -88,13 +88,19 @@ it.each([true, false])(
   "previews before any GitHub writes, private creation = %s",
   async (create) => {
     const id = await seed();
-    const repo = { id: 3, full_name: "reader/library", private: true, default_branch: "main" };
+    const repo = {
+      id: 3,
+      full_name: "reader/digest-papers",
+      private: true,
+      default_branch: "main",
+    };
     const writes: string[] = [];
     const send: typeof fetch = async (url, init) => {
       const path = String(url).replace("https://api.github.com", "");
       if (init?.method !== "GET") writes.push(path);
       if (path === "/user") return Response.json({ login: "reader" });
-      if (path === "/user/repos" || path === "/repos/reader/library") return Response.json(repo);
+      if (path === "/user/repos" || path === "/repos/reader/digest-papers")
+        return Response.json(repo);
       if (path.endsWith("/commits/main"))
         return Response.json({ sha: "base", commit: { tree: { sha: "old" } } });
       if (path.includes("/refs/")) expect(JSON.parse(String(init?.body)).force).toBe(false);
@@ -106,7 +112,7 @@ it.each([true, false])(
     };
     const input = {
       create,
-      repository: create ? "library" : repo.full_name,
+      repository: create ? "digest-papers" : repo.full_name,
       token: "sample-secret",
       reflection: "A finding",
     };
@@ -126,3 +132,33 @@ it.each([true, false])(
     ).not.toContain(input.token);
   },
 );
+it("limits exports to the personal archive and snapshots only the active comparison", async () => {
+  const { createMultiPaperSession } = await import("@/lib/chat/sessions");
+  const ids = [await seed(), await seed()];
+  const session = await createMultiPaperSession(ids);
+  if (!session.ok) throw Error("session");
+  const input = {
+    session: session.sessionId,
+    token: "token",
+    reflection: "takeaways",
+    repository: "digest-papers",
+    create: false,
+  };
+  const send: typeof fetch = async (url) =>
+    Response.json(
+      String(url).endsWith("/user")
+        ? { login: "reader" }
+        : { id: 4, full_name: "reader/digest-papers", default_branch: "main", private: true },
+    );
+  await expect(
+    archive(ids[0], { ...input, repository: "other/digest-papers" }, send),
+  ).rejects.toThrow("your own");
+  await expect(archive(ids[0], { ...input, repository: "reader/elsewhere" }, send)).rejects.toThrow(
+    "repository",
+  );
+  const preview = await archive(ids[0], input, send);
+  expect(preview.files.map((f) => f.name)).toEqual(
+    expect.arrayContaining(["session.json", ...ids.map((id) => id + "/paper.pdf")]),
+  );
+  await expect(archive("unrelated", input, send)).rejects.toThrow("comparison");
+});

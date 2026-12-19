@@ -530,3 +530,48 @@
     min-height: 40px;
   }
 }
+.desk {
+  overflow-anchor: none;
+}
+.formatted :is(h1, h2, h3, h4) {
+  font-size: 1.05em;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin: 1em 0 0.4em;
+}
+.formatted :is(ul, ol) {
+  padding-inline-start: 1.35rem;
+  margin: 0.55em 0;
+}
+.formatted li + li {
+  margin-top: 0.4em;
+}
+.formatted :is(pre, table) {
+  max-width: 100%;
+  overflow: auto;
+  display: block;
+  font-size: 0.9em;
+}
+.formatted pre,
+.formatted :is(td, th) {
+  padding: 8px;
+  border: 1px solid var(--border);
+}
+.formatted table {
+  border-collapse: collapse;
+}
+.formatted blockquote {
+  margin: 0.6em 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+}
+.formatted :global(.katex-display) {
+  overflow-x: auto;
+  padding-block: 0.2em;
+}
+.formatted > :first-child {
+  margin-top: 0;
+}
+.formatted > :last-child {
+  margin-bottom: 0;
+}

@@ -1,8 +1,4 @@
-import {
-  countChunksWithEmbeddings,
-  searchChunksByKeyword,
-  searchChunksByVector,
-} from "@/lib/chunks/repository";
+import { searchChunksByKeyword, searchChunksByVector } from "@/lib/chunks/repository";
 import { EmbeddingProviderError, getEmbeddingProvider } from "@/lib/embeddings/provider";
 
 export type LibrarySearchResult = {
@@ -58,10 +54,6 @@ function mergeHits(hits: RankedHit[]): LibrarySearchResult[] {
 }
 
 export async function searchLibrary(query: string): Promise<LibrarySearchResult[]> {
-  if (countChunksWithEmbeddings() === 0) {
-    return [];
-  }
-
   const keywordRows = searchChunksByKeyword(query, { limit: 40 });
   const keywordHits: RankedHit[] = keywordRows.map((row, index) => ({
     paperId: row.paperId,
@@ -72,6 +64,7 @@ export async function searchLibrary(query: string): Promise<LibrarySearchResult[
   let vectorHits: RankedHit[] = [];
   try {
     const provider = await getEmbeddingProvider();
+    if (provider.lexicalOnly) return mergeHits(keywordHits);
     const [queryEmbedding] = await provider.embedDocuments([query]);
     const vectorRows = searchChunksByVector(queryEmbedding, { limit: 30 });
     vectorHits = vectorRows

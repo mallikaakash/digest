@@ -1,3 +1,4 @@
+import { inspectPage, VisionError } from "@/lib/ingest/vision";
 import { getDb } from "@/db";
 import { NextResponse } from "next/server";
 
@@ -51,6 +52,26 @@ export async function POST(request: Request, context: RouteContext) {
       (typeof sourcePage !== "number" || !Number.isSafeInteger(sourcePage) || sourcePage < 1)
     )
       return apiError(400, "invalid_page", "Invalid source page");
+    const visionPage = (json as { visionPage?: unknown }).visionPage;
+    if (visionPage !== undefined) {
+      if (
+        typeof visionPage !== "number" ||
+        !Number.isSafeInteger(visionPage) ||
+        visionPage < 1 ||
+        message.length > 4000
+      )
+        return apiError(
+          400,
+          "invalid_request",
+          "Choose a valid page and a question up to 4,000 characters.",
+        );
+      const { answer } = await inspectPage(id, visionPage, message);
+      if (!answer) throw new VisionError("No visual answer returned.");
+      getDb()
+        .prepare("INSERT INTO paper_dialogue(paper_id,question,answer) VALUES (?,?,?)")
+        .run(id, message, JSON.stringify(answer));
+      return NextResponse.json(answer);
+    }
     const result = await runSinglePaperChat(
       id,
       message,
@@ -74,6 +95,7 @@ export async function POST(request: Request, context: RouteContext) {
         .run(id, message, JSON.stringify(result.message));
     return NextResponse.json(result.message);
   } catch (err) {
+    if (err instanceof VisionError) return apiError(422, "vision_failed", err.message);
     if (err instanceof LlmNotConfiguredError) {
       return apiError(503, err.code, err.message);
     }

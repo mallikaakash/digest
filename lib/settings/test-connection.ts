@@ -57,7 +57,7 @@ export async function testEmbeddingConnection(
   config: EffectiveEmbeddingSettings,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ ok: true; detail: string }> {
-  if (config.embeddingProvider === "local") return { ok: true, detail: "Local word index" };
+  if (config.embeddingProvider === "local") return { ok: true, detail: "SQLite full-text index" };
   return testEmbeddingViaProvider(fetchImpl);
 }
 

@@ -1,3 +1,4 @@
+import { getSessionPaperIds } from "@/lib/chat/sessions";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { getDb } from "@/db";
@@ -10,7 +11,7 @@ export class ArchiveError extends Error {}
 function plain(s: string) {
   return s.replace(/[\\`*_{}[\]()<>!#|~]/g, "\\$&").replace(/\s+/g, " ");
 }
-export async function snapshot(id: string, reflection: string) {
+export async function snapshot(id: string, reflection: string, includeChat = true) {
   const paper = findPaperById(id);
   const file = await lookupPaperPdfFile(id);
   if (!paper || file.status !== "ok" || !/^[\w-]+$/.test(id))
@@ -39,7 +40,7 @@ export async function snapshot(id: string, reflection: string) {
   const source =
     paper.sourceUrl || (paper.arxivId ? "https://arxiv.org/abs/" + paper.arxivId : null);
   const sections = guide(id),
-    chat = dialogue(id);
+    chat = includeChat ? dialogue(id) : [];
   const study = {
     id,
     title: paper.title,
@@ -48,6 +49,12 @@ export async function snapshot(id: string, reflection: string) {
     arxivId: paper.arxivId,
     source,
     reflection,
+    lastPage: (
+      query("SELECT page FROM reading_progress WHERE paper_id=?")[0] as { page: number } | undefined
+    )?.page,
+    visualReadings: query(
+      "SELECT page,model,body FROM visual_pages WHERE paper_id=? ORDER BY page",
+    ),
     sections,
     notes,
     drawings,
@@ -97,7 +104,35 @@ export async function snapshot(id: string, reflection: string) {
     { name: "study.json", bytes: Buffer.from(JSON.stringify(study, null, 2)) },
     { name: "paper.pdf", bytes: await readFile(file.absolutePath) },
   ];
-  return { files, source };
+  return { files, source, title: paper.title };
+}
+async function bundle(id: string, reflection: string, session?: string) {
+  if (!session) return { ...(await snapshot(id, reflection)), folder: "papers/" + id };
+  if (typeof session !== "string" || !/^[-\w]+$/.test(session))
+    throw new ArchiveError("Invalid session.");
+  const ids = await getSessionPaperIds(session);
+  if (!ids?.includes(id) || ids.length < 2 || ids.length > 3)
+    throw new ArchiveError("Invalid comparison.");
+  const rows = getDb()
+    .prepare("SELECT role,content,citations FROM messages WHERE thread_id=? ORDER BY rowid")
+    .all(session) as { role: string; content: string; citations: string }[];
+  const chat = rows.map((r) => ({ ...r, citations: JSON.parse(r.citations) }));
+  const papers = await Promise.all(
+    ids.map(async (paperId) => ({ paperId, ...(await snapshot(paperId, "", false)) })),
+  );
+  const sources = papers.map(({ paperId, title, source }) => ({ paperId, title, source }));
+  const files = papers.flatMap((p) =>
+    p.files.map((f) => ({ ...f, name: p.paperId + "/" + f.name })),
+  );
+  files.push({
+    name: "session.json",
+    bytes: Buffer.from(JSON.stringify({ session, sources, reflection, chat }, null, 2)),
+  });
+  return {
+    folder: "sessions/" + session,
+    files,
+    source: sources.map((p) => [p.title, p.source].filter(Boolean).join(" · ")).join(" / "),
+  };
 }
 export type ArchiveInput = {
   repository: string;
@@ -105,6 +140,8 @@ export type ArchiveInput = {
   create: boolean;
   reflection: string;
   confirmation?: string;
+  session?: string;
+  repoId?: number;
 };
 export async function archive(id: string, input: ArchiveInput, send: typeof fetch = fetch) {
   const { repository, token, create, reflection, confirmation } = input;
@@ -115,8 +152,7 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
     typeof create !== "boolean" ||
     typeof reflection !== "string" ||
     reflection.length > 10000 ||
-    !(create ? /^[\w.-]{1,100}$/ : /^[\w-]+\/[\w.-]{1,100}$/).test(repository) ||
-    /^\.{1,2}$/.test(repository.split("/").pop()!)
+    (repository !== "digest-papers" && (create || !/^[-\w]+\/digest-papers$/.test(repository)))
   )
     throw new ArchiveError("Check the token and repository name.");
   async function api<T>(path: string, body?: object, method = body ? "POST" : "GET"): Promise<T> {
@@ -141,21 +177,27 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
     return res.json();
   }
   type Repo = { id: number; full_name: string; private: boolean; default_branch: string };
-  const { files, source } = await snapshot(id, reflection);
+  const target = (await api<{ login: string }>("/user")).login + "/digest-papers";
+  if (repository !== "digest-papers" && repository !== target)
+    throw new ArchiveError("Choose your own digest-papers repository.");
+  const { files, source, folder } = await bundle(id, reflection, input.session);
   let repo = create
     ? {
         id: 0,
-        full_name: (await api<{ login: string }>("/user")).login + "/" + repository,
+        full_name: target,
         private: true,
         default_branch: "",
       }
-    : await api<Repo>("/repos/" + repository);
+    : await api<Repo>("/repos/" + target);
+  if (repo.full_name !== target || (input.repoId !== undefined && repo.id !== input.repoId))
+    throw new ArchiveError("Repository changed. Reconnect to GitHub.");
   const hash = createHash("sha256").update(
-    JSON.stringify([repo.id, repo.full_name, repo.private, repo.default_branch]),
+    JSON.stringify([folder, repo.id, repo.full_name, repo.private, repo.default_branch]),
   );
-  for (const f of files) hash.update(createHash("sha256").update(f.bytes).digest());
+  for (const f of files) hash.update(f.name).update(createHash("sha256").update(f.bytes).digest());
   const digest = hash.digest("hex");
   const preview = {
+    folder,
     repository: repo.full_name,
     private: repo.private,
     branch: repo.default_branch,
@@ -178,7 +220,7 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
   }
   const root = "/repos/" + repo.full_name;
   const branch = repo.default_branch.split("/").map(encodeURIComponent).join("/");
-  const folder = "papers/" + id;
+
   const base = await api<{ sha: string; commit: { tree: { sha: string } } }>(
     root + "/commits/" + branch,
   );
@@ -203,10 +245,11 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
     await api(root + "/git/refs/heads/" + branch, { sha: commit.sha, force: false }, "PATCH");
   }
   const url = "https://github.com/" + repo.full_name + "/tree/" + branch + "/" + folder;
-  getDb()
-    .prepare(
-      "INSERT OR REPLACE INTO paper_archives(paper_id,repository,url,saved_at,reflection) VALUES(?,?,?,?,?)",
-    )
-    .run(id, repo.full_name, url, new Date().toISOString(), reflection);
+  if (!input.session)
+    getDb()
+      .prepare(
+        "INSERT OR REPLACE INTO paper_archives(paper_id,repository,url,saved_at,reflection) VALUES(?,?,?,?,?)",
+      )
+      .run(id, repo.full_name, url, new Date().toISOString(), reflection);
   return { ...preview, url };
 }

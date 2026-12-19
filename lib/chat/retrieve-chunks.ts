@@ -1,4 +1,8 @@
-import { searchChunksByKeyword, searchChunksByVector } from "@/lib/chunks/repository";
+import {
+  listChunksForPaper,
+  searchChunksByKeyword,
+  searchChunksByVector,
+} from "@/lib/chunks/repository";
 import { getEmbeddingProvider } from "@/lib/embeddings/provider";
 
 export type RetrievedChunk = {
@@ -16,37 +20,45 @@ export async function retrieveChunksForPaper(
 ): Promise<RetrievedChunk[]> {
   const scored = new Map<string, RetrievedChunk & { score: number }>();
 
-  const keywordRows = searchChunksByKeyword(query, { paperId, limit });
-  for (const [index, row] of keywordRows.entries()) {
-    scored.set(row.id, {
-      id: row.id,
-      paperId: row.paperId,
-      content: row.content,
-      page: row.page,
-      section: row.section,
-      score: 1.5 - index * 0.01,
-    });
+  const keywords = searchChunksByKeyword(query, { paperId, limit: limit * 3 });
+  const exact = query.match(/\b(fig(?:ure)?|table|eq(?:uation)?)\.?\s*\(?(\d+)\b/i);
+  const label = exact?.[1].toLowerCase();
+  const kind = label?.startsWith("f")
+    ? "fig(?:ure)?"
+    : label?.startsWith("e")
+      ? "eq(?:uation)?"
+      : "table";
+  const ref = exact ? new RegExp("\\b" + kind + "\\.?\\s*\\(?" + exact[2] + "\\b", "i") : null;
+  for (const [i, row] of keywords.entries()) {
+    const match = ref?.test(row.content);
+    const rank = match
+      ? row.section?.startsWith("Visual evidence")
+        ? 4
+        : 3
+      : row.content.toLowerCase().includes(query.toLowerCase())
+        ? 2
+        : 1;
+    scored.set(row.id, { ...row, score: rank / (1 + i / 12) });
   }
-
   const provider = await getEmbeddingProvider();
-  const [queryEmbedding] = await provider.embedDocuments([query]);
-  const vectorRows = searchChunksByVector(queryEmbedding, { paperId, limit });
-
-  for (const row of vectorRows) {
-    const score = Math.max(0, 1 - (row.distance * row.distance) / 2);
-    const existing = scored.get(row.id);
-    if (!existing || score > existing.score) {
-      scored.set(row.id, {
-        id: row.id,
-        paperId: row.paperId,
-        content: row.content,
-        page: row.page,
-        section: row.section,
-        score: existing ? Math.max(existing.score, score) : score,
-      });
+  if (!provider.lexicalOnly) {
+    const [vector] = await provider.embedDocuments([query]);
+    for (const [i, row] of searchChunksByVector(vector, { paperId, limit }).entries()) {
+      const previous = scored.get(row.id)?.score ?? 0;
+      const similarity = Math.max(0, 1 - (row.distance * row.distance) / 2);
+      if (similarity > 0)
+        scored.set(row.id, { ...row, score: previous + similarity / (1 + i / 12) });
     }
   }
-
+  // Broad questions may share no vocabulary with the paper.
+  if (
+    !scored.size &&
+    /\b(summar\w*|findings?|contributions?|overview|paper|results?|compare|about|main|claim|explain)\b/i.test(
+      query,
+    )
+  ) {
+    for (const row of listChunksForPaper(paperId, limit)) scored.set(row.id, { ...row, score: 0 });
+  }
   return [...scored.values()]
     .sort((left, right) => right.score - left.score)
     .slice(0, limit)
@@ -65,10 +77,14 @@ export async function retrieveChunksForPapers(
   perPaperLimit = 4,
   totalLimit = 10,
 ): Promise<RetrievedChunk[]> {
-  const combined: RetrievedChunk[] = [];
+  const groups: RetrievedChunk[][] = [];
   for (const paperId of paperIds) {
     const rows = await retrieveChunksForPaper(paperId, query, perPaperLimit);
-    combined.push(...rows);
+    groups.push(rows);
   }
-  return combined.slice(0, totalLimit);
+  return Array.from({ length: perPaperLimit }, (_, i) =>
+    groups.flatMap((rows) => rows.slice(i, i + 1)),
+  )
+    .flat()
+    .slice(0, totalLimit);
 }

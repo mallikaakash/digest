@@ -121,21 +121,30 @@ export function searchChunksByKeyword(
 ): ChunkRecord[] {
   const db = getSqliteDb();
   const limit = options?.limit ?? 40;
-  const pattern = `%${query}%`;
-  let rows: ChunkRow[];
-  if (options?.paperId) {
-    rows = db
-      .prepare(
-        `SELECT * FROM chunks
-         WHERE paper_id = ? AND content LIKE ? COLLATE NOCASE
-         LIMIT ?`,
-      )
-      .all(options.paperId, pattern, limit) as ChunkRow[];
-  } else {
-    rows = db
-      .prepare(`SELECT * FROM chunks WHERE content LIKE ? COLLATE NOCASE LIMIT ?`)
-      .all(pattern, limit) as ChunkRow[];
-  }
+  const tokens = [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])]
+    .filter(
+      (t) =>
+        !/^(what|the|of|and|an|a|is|are|was|were|did|do|does|in|on|for|it|this|that|i|how|which|about|show|me|explain|can|you|to|from|with)$/.test(
+          t,
+        ),
+    )
+    .slice(0, 32);
+  if (!tokens.length) return [];
+  const expression = tokens.map((t) => '"' + t + '"').join(" OR ");
+  const rows = db
+    .prepare(
+      `SELECT c.id,c.paper_id,c.content,c.page,c.section,NULL AS embedding
+    FROM passages JOIN chunks c ON c.rowid=passages.rowid
+    WHERE passages MATCH ? AND (? IS NULL OR c.paper_id=?)
+    ORDER BY instr(lower(c.content),lower(?))>0 DESC, bm25(passages,1.0,1.5), c.rowid LIMIT ?`,
+    )
+    .all(
+      expression,
+      options?.paperId ?? null,
+      options?.paperId ?? null,
+      query,
+      limit,
+    ) as ChunkRow[];
   return rows.map(mapRow);
 }
 

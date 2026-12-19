@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
       "./dist/**",
     ],
   },
-  serverExternalPackages: ["better-sqlite3", "sqlite-vec"],
+  serverExternalPackages: ["better-sqlite3", "sqlite-vec", "@napi-rs/canvas", "unpdf"],
   webpack: (config) => {
     config.resolve.alias.canvas = false;
     return config;
