@@ -1,6 +1,6 @@
 {
   "name": "digest",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "packageManager": "pnpm@9.15.4",
   "scripts": {
@@ -15,11 +15,18 @@
     "package:desktop": "node scripts/package-desktop.mjs"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
     "better-sqlite3": "^13.2.0",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.94.0",
     "next": "^15.1.8",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.149",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-math": "^6.0.0",
     "sqlite-vec": "^0.1.9",
     "unpdf": "^3.0.0"
   },

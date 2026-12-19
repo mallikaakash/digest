@@ -62,6 +62,8 @@ async function check(first) {
       assert.equal((await api("health")).sqlite, "ok");
       assert.equal((await fetch(url)).status, 200);
       assert.equal((await fetch(url.origin + "/pdf.worker.min.mjs")).status, 200);
+      assert.equal((await fetch(url.origin + "/excalidraw/fonts/Cascadia/CascadiaCode-Regular.woff2")).status, 200);
+      assert.deepEqual(await api("canvases?scope=library"), {});
       if (first) {
         const settings = await api("settings");
         assert.equal(settings.llmProvider, "disabled");

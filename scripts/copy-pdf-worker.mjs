@@ -13,3 +13,5 @@ if (!fs.existsSync(source)) {
 
 fs.mkdirSync(targetDir, { recursive: true });
 fs.copyFileSync(source, target);
+const fonts = path.join(root, "node_modules/@excalidraw/excalidraw/dist/prod/fonts");
+fs.cpSync(fonts, path.join(targetDir, "excalidraw/fonts"), { recursive: true });

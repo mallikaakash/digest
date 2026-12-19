@@ -5,7 +5,9 @@ import type { ChatCitation } from "@/lib/chat/types";
 import type { Mark } from "@/lib/annotations";
 import type { IngestStatus } from "@/lib/papers/types";
 import { requestJson } from "@/components/api";
-import { PdfViewer } from "./pdf-viewer";
+import { Notebook } from "./notebook";
+import type { Scenes } from "./scenes";
+import { PdfViewer, type Controls } from "./pdf-viewer";
 import { PaperChatPanel, type ChatMessage } from "./paper-chat-panel";
 import { Quiz } from "./quiz";
 import { StudyGoalsPanel } from "./study-goals-panel";
@@ -27,6 +29,8 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
     Object.fromEntries(papers.map((p) => [p.id, p.marks])),
   );
   const marks = all[id];
+  const viewer = useRef<Controls>(null);
+  const [scenes, setScenes] = useState<Scenes>({});
   const undo = useRef<Record<string, Change[]>>({});
   const redo = useRef<Record<string, Change[]>>({});
   const [saving, save] = useState(0);
@@ -60,6 +64,10 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
         );
       } catch (e) {
         update(before);
+        if (after?.text) {
+          localStorage.setItem("digest-draft-" + id + "-" + after.id, after.text);
+          if (!before) localStorage.setItem("digest-new-" + id, JSON.stringify(after));
+        }
         undo.current[id] = [];
         redo.current[id] = [];
         setError("Change could not be saved. " + (e instanceof Error ? e.message : "Try again."));
@@ -80,11 +88,13 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
     if (!item) return;
     ((back ? redo : undo).current[id] ??= []).push(item);
     change(back ? { before: item.after, after: item.before } : item);
-    setPage((item.after || item.before)!.page);
+    viewer.current?.go((item.after || item.before)!.page);
   }
   function jump(c: ChatCitation) {
+    if (c.paperId !== id) setScenes({});
     setId(c.paperId);
     setPage(c.page || 1);
+    if (c.paperId === id) viewer.current?.go(c.page || 1);
     document.getElementById("pdf-viewer-anchor")?.scrollIntoView({ block: "nearest" });
   }
   function open(name: string) {
@@ -116,6 +126,7 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
               aria-label="Active paper"
               value={id}
               onChange={(e) => {
+                setScenes({});
                 setId(e.target.value);
                 setPage(1);
               }}
@@ -132,7 +143,9 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
               {indexing ? "Indexing…" : "Index for AI"}
             </button>
           )}
-          <small role="status">{saving ? "Saving…" : "Saved locally"}</small>
+          <small role="status">
+            {saving ? "Saving…" : error ? "Save failed" : "Saved locally"}
+          </small>
           <button onClick={() => hide(!hidden)}>
             {hidden ? "Show study tools" : "Hide study tools"}
           </button>
@@ -143,6 +156,10 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
           </div>
         )}
         <PdfViewer
+          ref={viewer}
+          title={paper.title}
+          scenes={scenes}
+          setScenes={setScenes}
           ready={ready}
           key={id}
           paperId={id}
@@ -203,32 +220,20 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
           />
         </div>
         <div className={s.pane} hidden={tab !== "Notes"}>
-          <h3>Notes and highlights</h3>
-          {!marks.length && (
-            <p>Select text to highlight or comment. Use Note to pin a thought anywhere on the canvas.</p>
+          {tab === "Notes" && (
+            <Notebook
+              key={id}
+              title={paper.title}
+              paperId={id}
+              marks={marks}
+              scenes={scenes}
+              open={(m, editing) => viewer.current?.open(m, editing)}
+              draw={(n, selected) => viewer.current?.draw(n, selected)}
+              board={(m) => viewer.current?.board(m)}
+              drop={() => viewer.current?.drop()}
+              remove={(m) => edit(m)}
+            />
           )}
-          {marks.map((m) => (
-            <article key={m.id}>
-              <button
-                onClick={() =>
-                  jump({ paperId: id, page: m.page, chunkId: "", section: null, quote: m.quote })
-                }
-              >
-                {m.kind} · p. {m.page}
-              </button>
-              <p>{m.quote}</p>
-              <p>{m.text}</p>
-              <button
-                onClick={() => {
-                  const text = window.prompt("Note", m.text);
-                  if (text?.trim()) edit(m, { ...m, text });
-                }}
-              >
-                {m.text ? "Edit" : "Add note"}
-              </button>
-              <button onClick={() => edit(m)}>Delete</button>
-            </article>
-          ))}
         </div>
         <div className={s.pane} hidden={tab !== "Goals"}>
           <StudyGoalsPanel key={id} enabled={ready} paperId={id} />

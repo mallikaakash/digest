@@ -1,14 +1,17 @@
-export const tools = ["Select", "Pen", "Box", "Oval", "Arrow", "Note", "Move", "Erase"] as const;
-export type Tool = (typeof tools)[number];
 export type Point = [number, number];
 export type Mark = {
   id: string;
   page: number;
-  kind: Exclude<Tool, "Select" | "Erase" | "Move"> | "Highlight" | "Comment" | "Bookmark";
+  kind: "Pen" | "Box" | "Oval" | "Arrow" | "Note" | "Highlight" | "Comment" | "Bookmark";
   points: Point[];
   color: string;
   text: string;
   quote: string;
+  style?: "highlight" | "underline" | "strike";
+  resolved?: boolean;
+  collapsed?: boolean;
+  context?: { before: string; after: string };
+  updated?: number;
 };
 export function isMark(value: unknown): value is Mark {
   if (!value || typeof value !== "object") return false;
@@ -19,6 +22,16 @@ export function isMark(value: unknown): value is Mark {
     Number.isSafeInteger(m.page) &&
     m.page > 0 &&
     ["Pen", "Box", "Oval", "Arrow", "Note", "Highlight", "Comment", "Bookmark"].includes(m.kind) &&
+    (m.style === undefined || ["highlight", "underline", "strike"].includes(m.style)) &&
+    (m.resolved === undefined || typeof m.resolved === "boolean") &&
+    (m.collapsed === undefined || typeof m.collapsed === "boolean") &&
+    (m.updated === undefined || Number.isSafeInteger(m.updated)) &&
+    (m.context === undefined ||
+      (!!m.context &&
+        typeof m.context.before === "string" &&
+        typeof m.context.after === "string" &&
+        m.context.before.length <= 100 &&
+        m.context.after.length <= 100)) &&
     typeof m.color === "string" &&
     /^#[0-9a-f]{6}$/i.test(m.color) &&
     typeof m.text === "string" &&

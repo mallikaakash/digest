@@ -435,6 +435,21 @@
       ],
       "kind": "feature",
       "playbook": "feature"
+    },
+    {
+      "id": "US-027",
+      "title": "Continuous reading, editable paper and research canvases",
+      "description": "Select text, annotate papers and build linked diagrams locally.",
+      "acceptanceCriteria": [
+        "Use @excalidraw/excalidraw for editable page drawings and the shared research board with offline assets",
+        "Use lucide-react for compact accessible tools, react-markdown, remark-math and katex with rehype-katex for notebook content",
+        "Use pdf-lib to export annotated copies without modifying original files",
+        "Test native drag selection, annotation edits, reload and export"
+      ],
+      "priority": 27,
+      "passes": true,
+      "kind": "feature",
+      "playbook": "feature"
     }
   ],
   "backlog": [

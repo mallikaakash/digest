@@ -1,13 +1,70 @@
 "use client";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref, type MouseEvent } from "react";
+import dynamic from "next/dynamic";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { tools, type Tool, type Mark, type Point } from "@/lib/annotations";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Bookmark,
+  Search,
+  Download,
+  Square,
+  ArrowUpRight,
+  Type,
+  PenLine,
+  MousePointer2,
+  StickyNote,
+  PanelRightOpen,
+  Shapes,
+  Scan,
+  Copy,
+  Trash2,
+  Undo2,
+  Redo2,
+  Underline,
+  Strikethrough,
+  Highlighter,
+  Ellipsis,
+  X,
+} from "lucide-react";
+import type { Mark, Point } from "@/lib/annotations";
 import { requestJson } from "@/components/api";
 import type { ChatAssistantMessage } from "@/lib/chat/types";
+import { clearDraft, restoreDrafts } from "./drafts";
+import { Palette, NoteEditor, colors } from "./notebook";
+import { newMark, usePassage, Floating } from "./selection";
+import { PdfPage, W, hitMark, paint, renderSheet } from "./pdf-page";
+import {
+  engine,
+  readScenes,
+  addSource,
+  fromLegacy,
+  type Scene,
+  type Scenes,
+  type Launch,
+  type Source,
+  type Tool,
+} from "./scenes";
 import s from "./pdf-viewer.module.css";
+
+const DrawingEditor = dynamic(() => import("./drawing-editor"), {
+  ssr: false,
+  loading: () => <div className={s.loading}>Opening drawing tools…</div>,
+});
+export type Controls = {
+  open: (m?: Mark, editing?: boolean) => void;
+  draw: (n: number, id?: string) => void;
+  board: (m: Mark) => void;
+  drop: () => void;
+  go: (n: number) => void;
+};
 type Props = {
+  ref: Ref<Controls>;
   ready: boolean;
   paperId: string;
+  title: string;
   pageNumber: number;
   go: (n: number) => void;
   marks: Mark[];
@@ -17,58 +74,22 @@ type Props = {
   canUndo: boolean;
   canRedo: boolean;
   ask: (text: string) => void;
+  scenes: Scenes;
+  setScenes: (v: Scenes) => void;
 };
-type SelectionInfo = { quote: string; points: Point[] };
-const width = 1000;
-const extra = 560;
-function drawing(m: Mark) {
-  const [x, y] = m.points[0],
-    [u, v] = m.points.at(-1)!;
-  const a = Math.min(x, u),
-    b = Math.min(y, v),
-    w = Math.abs(x - u),
-    h = Math.abs(y - v);
-  switch (m.kind) {
-    case "Bookmark":
-      return null;
-    case "Pen":
-      return <polyline points={m.points.join(" ")} />;
-    case "Box":
-      return <rect x={a} y={b} width={w} height={h} />;
-    case "Oval":
-      return <ellipse cx={a + w / 2} cy={b + h / 2} rx={w / 2} ry={h / 2} />;
-    case "Arrow":
-      return (
-        <>
-          <line x1={x} y1={y} x2={u} y2={v} />
-          <path
-            transform={`translate(${u} ${v}) rotate(${(Math.atan2(v - y, u - x) * 180) / Math.PI})`}
-            d="M-14 -7 L0 0 L-14 7"
-          />
-        </>
-      );
-    case "Note":
-      return <circle cx={x} cy={y} r="11" fill={m.color} />;
-    default:
-      return m.points.map(([left, top], i) =>
-        i % 2 ? null : (
-          <rect
-            key={i}
-            x={left}
-            y={top}
-            width={m.points[i + 1][0] - left}
-            height={m.points[i + 1][1] - top}
-            stroke="none"
-            fill="var(--highlight)"
-            opacity=".44"
-          />
-        ),
-      );
-  }
-}
+const tools = [
+  ["selection", "Edit drawing", MousePointer2],
+  ["freedraw", "Pen", PenLine],
+  ["rectangle", "Box", Square],
+  ["arrow", "Arrow", ArrowUpRight],
+  ["text", "Text box", Type],
+] as const;
+type Editor = { launch: Launch; initial: Scene; paper?: HTMLCanvasElement };
 export function PdfViewer({
+  ref,
   ready,
   paperId,
+  title,
   pageNumber,
   go,
   marks,
@@ -78,323 +99,489 @@ export function PdfViewer({
   canUndo,
   canRedo,
   ask,
+  scenes,
+  setScenes,
 }: Props) {
   const fileUrl = "/api/v1/papers/" + paperId + "/file";
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
-  const [tool, setTool] = useState<Tool>("Select");
-  const [color, setColor] = useState("#225ec5");
-  const [fit, setFit] = useState(800);
-
-  const [height, setHeight] = useState(1300);
-  const [margin, setMargin] = useState(() => marks.some((m) => m.points.some(([x]) => x > width)));
-  const [zoom, setZoom] = useState(margin ? width / (width + extra) : 1);
-  const [answer, explain] = useState<ChatAssistantMessage>();
-  const [pending, setPending] = useState(false);
-  const [failure, fail] = useState("");
-  const serial = useRef(0);
-  const moving = useRef<{ mark: Mark; origin: Point } | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [draft, draw] = useState<Mark>();
-  const [selection, select] = useState<SelectionInfo>();
-  const [note, setNote] = useState<Mark>();
-  const [find, setFind] = useState("");
-  const [status, setStatus] = useState("");
-  useEffect(() => {
-    if (status !== "Found on p. " + pageNumber || loading || !layer.current) return;
-    const term = find.toLowerCase().replace(/\s/g, "");
-    const spans = Array.from(layer.current.querySelectorAll("span")).filter(
-      (span) => !span.children.length,
-    );
-    const parts = spans.map((span) => span.textContent?.toLowerCase().replace(/\s/g, "") || "");
-    const start = parts.join("").indexOf(term);
-    if (start < 0) return;
-    let offset = 0;
-    const matches = spans.filter((_, i) => {
-      const left = offset;
-      offset += parts[i].length;
-      return offset > start && left < start + term.length;
-    });
-    matches.forEach((el) => el.classList.add(s.match));
-    matches[0]?.scrollIntoView({ block: "center", inline: "nearest" });
-    return () => matches.forEach((el) => el.classList.remove(s.match));
-  }, [find, status, pageNumber, loading]);
   const desk = useRef<HTMLDivElement>(null);
-  const paper = useRef<HTMLDivElement>(null);
-  const layer = useRef<HTMLDivElement>(null);
-  const surface = useRef<HTMLDivElement>(null);
-  const scale = (fit * zoom) / width;
-  const full = width + (margin ? extra : 0);
-  const here = marks.filter((m) => m.page === pageNumber);
-  const bookmark = here.find((m) => m.kind === "Bookmark");
+  const [panning, pan] = useState(false);
+  const [zoom, setZoom] = useState(1),
+    [fit, setFit] = useState(800),
+    [margin, setMargin] = useState(() => marks.some((m) => m.points.some(([x]) => x > W)));
+  const [error, fail] = useState(""),
+    [busy, work] = useState(""),
+    [loaded, load] = useState(false);
+  const [find, setFind] = useState(""),
+    [result, found] = useState<{ page: number; query: string }>();
+  const [note, setNote] = useState<Mark>(),
+    [active, activate] = useState<Mark>(),
+    [focus, spot] = useState<string>();
+  const [editor, setEditor] = useState<Editor>(),
+    [mode, modeTo] = useState<"note" | "figure">(),
+    [crop, cropping] = useState<number[]>();
+  const [ink, choose] = useState(colors[0]),
+    [more, expand] = useState(false);
+  const [explanation, explain] = useState<{
+    mark: Mark;
+    answer?: ChatAssistantMessage;
+    error?: string;
+  }>();
+  const { selection, clear, last } = usePassage(desk);
+  const full = margin ? 1560 : W,
+    scale = (fit * zoom) / full;
+  const bookmark = marks.find((m) => m.page === pageNumber && m.kind === "Bookmark");
+  const draftKey = "digest-new-" + paperId;
+  const initialMarks = useRef(marks);
+  const [recover, recovery] = useState(false);
+  const jumped = useRef(false);
+  const focusTimer = useRef(0);
+  const frame = useRef(0);
+  const current = useRef(pageNumber);
+  current.current = pageNumber;
+  const status = useRef(false);
   useEffect(() => {
-    function keys(e: KeyboardEvent) {
-      if (e.target instanceof HTMLElement && e.target.closest("textarea,input,select,[contenteditable]"))
-        return;
-      if (e.key === "Escape") {
-        select(undefined);
-        setNote(undefined);
-        setTool("Select");
-        explain(undefined);
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-      }
-      if (!pdf || e.altKey || e.metaKey || e.ctrlKey) return;
-      if (e.key === "ArrowRight" && pageNumber < pdf.numPages) {
-        e.preventDefault();
-        go(pageNumber + 1);
-      }
-      if (e.key === "ArrowLeft" && pageNumber > 1) {
-        e.preventDefault();
-        go(pageNumber - 1);
-      }
+    let dead = false,
+      dispose = () => {};
+    recovery(!!localStorage.getItem(draftKey));
+    function warnDraft(e: Event) {
+      if ((e as CustomEvent<string>).detail === paperId)
+        fail("Could not sync a draft with the library. Save the note before quitting.");
     }
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [pdf, pageNumber, go, undo, redo]);
-  useEffect(() => {
-    let cancelled = false;
-    let destroy: (() => void) | undefined;
-    async function load() {
-      const js = await import("pdfjs-dist");
-      if (cancelled) return;
-      js.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
-      const task = js.getDocument(fileUrl);
-      destroy = () => void task.destroy();
-      const doc = await task.promise;
-      if (!cancelled) setPdf(doc);
-    }
-    load().catch(() => {
-      if (!cancelled) setError("Cannot open this PDF. Check the original file.");
-    });
+    window.addEventListener("digest-draft-error", warnDraft);
+    restoreDrafts(paperId)
+      .then((drafts) => {
+        if (dead) return;
+        for (const draft of drafts) {
+          const key = "digest-draft-" + paperId + "-" + draft.id;
+          if (localStorage.getItem(key) === null) localStorage.setItem(key, draft.text);
+          if (
+            !initialMarks.current.some((m) => m.id === draft.id) &&
+            !localStorage.getItem(draftKey)
+          ) {
+            localStorage.setItem(draftKey, JSON.stringify(draft));
+            recovery(true);
+          }
+        }
+      })
+      .catch(() => {
+        if (!dead) fail("Could not restore note drafts.");
+      });
+    import("pdfjs-dist")
+      .then(async (js) => {
+        if (dead) return;
+        js.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+        const task = js.getDocument(fileUrl);
+        dispose = () => {
+          void task.destroy();
+        };
+        const doc = await task.promise;
+        if (!dead) setPdf(doc);
+      })
+      .catch(() => {
+        if (!dead) fail("Could not open this paper. Try the original PDF.");
+      });
+    readScenes(paperId)
+      .then((v) => {
+        if (!dead) {
+          setScenes(v);
+          load(true);
+          if (Object.values(v).some((scene) => scene.elements.some((el) => el.x + el.width > W)))
+            setMargin(true);
+        }
+      })
+      .catch(() => {
+        if (!dead) fail("Could not load drawings. Reload before editing.");
+      });
+    const observer = new ResizeObserver(() =>
+      setFit(Math.max(180, desk.current!.clientWidth - 30)),
+    );
+    observer.observe(desk.current!);
     return () => {
-      cancelled = true;
-      destroy?.();
+      dead = true;
+      window.removeEventListener("digest-draft-error", warnDraft);
+      dispose();
+      observer.disconnect();
+      clearTimeout(focusTimer.current);
+      cancelAnimationFrame(frame.current);
     };
-  }, [fileUrl]);
+  }, [paperId, fileUrl, draftKey, setScenes]);
+  function pageEl(n: number) {
+    return desk.current?.querySelector<HTMLElement>('[data-page="' + n + '"]');
+  }
+  function jump(n: number, m?: Mark) {
+    if (n < 1 || !pdf || n > pdf.numPages) return;
+    go(n);
+    if (m && m.points[0][0] > W) setMargin(true);
+    requestAnimationFrame(() => {
+      const el = pageEl(n),
+        root = desk.current;
+      if (!el || !root) return;
+      const ratio = el.clientWidth / (m && m.points[0][0] > W ? 1560 : full);
+      const [x, y] = m?.points[0] || [0, 0];
+      root.scrollTo({
+        top: el.offsetTop + (m ? y * ratio - root.clientHeight * 0.4 : -12),
+        left: m ? x * ratio - root.clientWidth * 0.4 : 0,
+      });
+      if (m) {
+        spot(m.id);
+        clearTimeout(focusTimer.current);
+        focusTimer.current = window.setTimeout(() => spot(undefined), 1800);
+      }
+    });
+  }
   useEffect(() => {
-    const el = desk.current!;
-    const observer = new ResizeObserver(() => setFit(Math.max(200, el.clientWidth - 30)));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  useEffect(() => {
-    serial.current++;
-    explain(undefined);
-    fail("");
-    setPending(false);
-    desk.current?.scrollTo(0, 0);
-    select(undefined);
-    setNote(undefined);
-    draw(undefined);
-  }, [pageNumber]);
-  useEffect(() => {
-    if (!pdf) return;
-    let cancelled = false;
-    let cancel: (() => void) | undefined;
-    async function render(doc: PDFDocumentProxy) {
-      setLoading(true);
-      setError("");
-      const js = await import("pdfjs-dist");
-      const page = await doc.getPage(pageNumber);
-      if (cancelled) return;
-      const unit = page.getViewport({ scale: 1 });
-      const factor = width / unit.width;
-      const viewport = page.getViewport({ scale: factor });
-      const ratio = Math.min(
-        3,
-        Math.max(1, scale * window.devicePixelRatio),
-        Math.sqrt(15000000 / (width * viewport.height)),
+    if (!pdf || jumped.current) return;
+    jumped.current = true;
+    const params = new URLSearchParams(location.search);
+    const n = Number(params.get("page")) || current.current;
+    if (n > 1 || params.has("mark"))
+      jump(
+        n,
+        marks.find((m) => m.id === params.get("mark")),
       );
-      const canvas = document.createElement("canvas");
-      canvas.dataset.testid = "pdf-viewer-canvas";
-      canvas.width = Math.ceil(width * ratio);
-      canvas.height = Math.ceil(viewport.height * ratio);
-      const renderTask = page.render({ canvas, viewport, transform: [ratio, 0, 0, ratio, 0, 0] });
-      const container = document.createElement("div");
-      container.className = s.text;
-      container.style.setProperty("--total-scale-factor", String(factor * page.userUnit));
-      const text = new js.TextLayer({
-        container,
-        viewport,
-        textContentSource: page.streamTextContent(),
-      });
-      cancel = () => {
-        renderTask.cancel();
-        text.cancel();
-      };
-      await Promise.all([renderTask.promise, text.render()]);
-      if (cancelled) return;
-      setHeight(viewport.height);
-      paper.current?.replaceChildren(canvas);
-      layer.current?.replaceChildren(container);
-      setLoading(false);
-    }
-    render(pdf).catch(() => {
-      if (!cancelled) setError("Unable to render this page. Try opening the original PDF.");
+  });
+  function scrolled() {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      const el = desk.current;
+      if (!el) return;
+      const y = el.scrollTop + el.clientHeight * 0.37;
+      const pages = el.querySelectorAll<HTMLElement>("[data-page]");
+      let lo = 0,
+        hi = pages.length - 1;
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (pages[mid].offsetTop <= y) lo = mid;
+        else hi = mid - 1;
+      }
+      if (pages.length && lo + 1 !== current.current) go(lo + 1);
     });
-    return () => {
-      cancelled = true;
-      cancel?.();
-    };
-  }, [pdf, pageNumber, scale]);
-  useEffect(() => {
-    function capture() {
-      const sel = window.getSelection();
-      const quote = sel?.toString().trim();
-      if (
-        !sel?.rangeCount ||
-        !quote ||
-        !layer.current?.contains(sel.anchorNode) ||
-        !layer.current.contains(sel.focusNode)
-      )
-        return;
-      const r = surface.current!.getBoundingClientRect();
-      const points: Point[] = [];
-      for (const box of sel.getRangeAt(0).getClientRects()) {
-        if (box.width < 1 || box.height < 1) continue;
-        points.push(
-          [(box.left - r.left) / scale, (box.top - r.top) / scale],
-          [(box.right - r.left) / scale, (box.bottom - r.top) / scale],
-        );
-      }
-      if (points.length) select({ quote, points });
-    }
-    document.addEventListener("selectionchange", capture);
-    return () => document.removeEventListener("selectionchange", capture);
-  }, [scale]);
-  function create(kind: Mark["kind"], points: Point[], quote = ""): Mark {
-    return { id: crypto.randomUUID(), page: pageNumber, kind, points, color, text: "", quote };
   }
-  async function clarify() {
-    if (!selection) return;
-    const current = ++serial.current;
-    const quote = selection.quote;
-    select(undefined);
-    fail("");
-    setPending(true);
+  function resize(next: number, wide = margin) {
+    const root = desk.current!,
+      page = pageEl(pageNumber);
+    const offset = (root.scrollTop - (page?.offsetTop || 0)) / scale;
+    setMargin(wide);
+    setZoom(next);
+    requestAnimationFrame(() => {
+      if (page) root.scrollTop = page.offsetTop + (offset * fit * next) / (wide ? 1560 : W);
+      if (next === 1) root.scrollLeft = 0;
+    });
+  }
+  function dismiss() {
+    last.current = undefined;
+    clear();
+    activate(undefined);
+    setNote(undefined);
+    modeTo(undefined);
     explain(undefined);
-    try {
-      const result = await requestJson<ChatAssistantMessage>("papers/" + paperId + "/chat", {
-        message: "Explain this passage briefly in plain language: “" + quote + "”",
-        sourcePage: pageNumber,
-      });
-      if (current === serial.current) {
-        if (!result.citations.length) throw Error("No indexed source for this passage.");
-        explain(result);
-      }
-    } catch (e) {
-      if (current === serial.current)
-        fail(e instanceof Error ? e.message : "Could not explain selection");
-    } finally {
-      if (current === serial.current) setPending(false);
-    }
+    expand(false);
+    recovery(!!localStorage.getItem(draftKey));
   }
-  function action(kind: "Highlight" | "Comment" | "Ask") {
-    if (!selection) return;
-    const { quote, points } = selection;
-    if (kind === "Ask")
-      ask("Explain this passage from page " + pageNumber + " in plain language:\n“" + quote + "”");
-    else if (kind === "Comment") setNote(create(kind, points, quote));
-    else edit(undefined, create(kind, points, quote));
-    select(undefined);
-    window.getSelection()?.removeAllRanges();
-  }
-  function point(e: PointerEvent<SVGSVGElement>): Point {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return [Math.round((e.clientX - rect.left) / scale), Math.round((e.clientY - rect.top) / scale)];
-  }
-  function start(e: PointerEvent<SVGSVGElement>) {
-    if (tool === "Move") {
-      const target = (e.target as Element).closest("g")?.getAttribute("data-id");
-      const mark = here.find((m) => m.id === target);
-      if (!mark || mark.quote) return;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      moving.current = { mark, origin: point(e) };
-      draw(mark);
-      return;
-    }
-    if (tool === "Select" || tool === "Erase" || !e.isPrimary || e.button !== 0) return;
-    const p = point(e);
-    const mark = create(tool, [p, p]);
-    if (tool === "Note") {
-      setNote(mark);
-      return;
-    }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    draw(mark);
-  }
-  function move(e: PointerEvent<SVGSVGElement>, end = false) {
-    if (!draft || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-    if (tool === "Move" && moving.current) {
-      const { mark, origin } = moving.current;
-      const [x, y] = point(e);
-      const points = mark.points.map(([a, b]): Point => [
-        Math.max(0, Math.min(full, a + x - origin[0])),
-        Math.max(0, Math.min(height, b + y - origin[1])),
-      ]);
-      const updated = { ...mark, points };
-      if (end) {
-        edit(mark, updated);
-        moving.current = null;
-        draw(undefined);
-      } else draw(updated);
-      return;
-    }
-    const points = draft.kind === "Pen" ? draft.points.slice() : [draft.points[0]];
-    points.push(point(e));
-    const mark = { ...draft, points };
-    if (end) {
-      edit(undefined, mark);
-      draw(undefined);
-    } else draw(mark);
-  }
-  async function findNext() {
-    if (!pdf || !find.trim()) return;
-    const needle = find.toLowerCase().replace(/\s/g, "");
-    setStatus("Searching…");
-    try {
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const n = ((pageNumber + i - 1) % pdf.numPages) + 1;
-        const content = await (await pdf.getPage(n)).getTextContent();
-        if (
-          content.items
-            .map((item) => ("str" in item ? item.str : ""))
-            .join("")
-            .toLowerCase()
-            .replace(/\s/g, "")
-            .includes(needle)
-        ) {
-          go(n);
-          setStatus("Found on p. " + n);
-          return;
+  function write(m: Mark) {
+    dismiss();
+    if (!marks.some((a) => a.id === m.id)) {
+      const previous = localStorage.getItem(draftKey);
+      if (previous && JSON.parse(previous).id !== m.id) {
+        const old: Mark = JSON.parse(previous),
+          text = localStorage.getItem("digest-draft-" + paperId + "-" + old.id);
+        if (text?.trim()) {
+          edit(undefined, { ...old, text });
+          clearDraft(paperId, old.id);
         }
       }
-      setStatus("No matches");
-    } catch {
-      setStatus("Search failed");
+      localStorage.setItem(draftKey, JSON.stringify(m));
     }
+    setNote(m);
+    recovery(false);
+  }
+  function finish(m: Mark) {
+    clearDraft(paperId, m.id);
+    if (JSON.parse(localStorage.getItem(draftKey) || "null")?.id === m.id)
+      localStorage.removeItem(draftKey);
+    dismiss();
+  }
+  function open(m?: Mark, editing = false) {
+    if (!m) {
+      const y = Math.max(
+        25,
+        (desk.current!.scrollTop - (pageEl(pageNumber)?.offsetTop || 0)) / scale + 100,
+      );
+      write(
+        newMark(pageNumber, "Note", [
+          [65, y],
+          [65, y],
+        ]),
+      );
+      return;
+    }
+    jump(m.page, m);
+    if (editing) write(m);
+    else if (m.kind !== "Bookmark") {
+      dismiss();
+      activate(m);
+    }
+  }
+  function source(m: Mark): Source {
+    return {
+      paper: paperId,
+      page: m.page,
+      title,
+      mark: marks.some((a) => a.id === m.id) ? m.id : undefined,
+      quote: [m.quote, m.text].filter(Boolean).join("\n"),
+    };
+  }
+  async function launch(
+    page: number,
+    tool: Tool = "selection",
+    selected?: string,
+    excerpt?: Source,
+    insertAt?: Point,
+  ) {
+    if (!pdf || status.current || !loaded || editor) return;
+    dismiss();
+    status.current = true;
+    work("Opening canvas…");
+    fail("");
+    try {
+      const scene = page ? scenes[page] : (await readScenes("library"))[0];
+      const local = marks.filter((m) => m.page === page);
+      await engine();
+      let initial = scene || { revision: 0, files: {}, elements: await fromLegacy(local) };
+      if (excerpt) initial = await addSource(initial, excerpt);
+      if (!page) {
+        setEditor({ initial, launch: { page, tool, source: excerpt } });
+        return;
+      }
+      const { canvas, task } = await renderSheet(pdf, page, Math.max(2, scale));
+      await task.promise;
+      const ctx = canvas.getContext("2d")!;
+      ctx.scale(canvas.width / W, canvas.width / W);
+      paint(ctx, local);
+      const el = pageEl(page)!;
+      const bounds = el.getBoundingClientRect();
+      const x = bounds.x / scale,
+        y = page === current.current ? (bounds.y - 50) / scale : 140 / scale;
+      setEditor({
+        initial,
+        paper: canvas,
+        launch: { page, tool, selected, scale, offset: [x, y], insertAt },
+      });
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Could not open canvas");
+    } finally {
+      work("");
+      status.current = false;
+    }
+  }
+  useImperativeHandle(ref, () => ({
+    open,
+    draw: (n, id) => void launch(n, "selection", id),
+    board: (m) => void launch(0, "selection", undefined, source(m)),
+    drop: () => {
+      if (last.current) write({ ...last.current, kind: "Comment", color: ink });
+    },
+    go: jump,
+  }));
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (
+        editor ||
+        busy ||
+        !(e.target instanceof Element) ||
+        e.target.closest("textarea,input,select,[contenteditable]")
+      )
+        return;
+      if (e.key === "Escape") {
+        dismiss();
+        return;
+      }
+      if (e.altKey || e.metaKey || e.ctrlKey) {
+        if (e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          if (e.shiftKey) redo();
+          else undo();
+        }
+        return;
+      }
+      if (e.code === "Space" && desk.current && !e.target.closest("button")) {
+        e.preventDefault();
+        pan(true);
+        return;
+      }
+      if (note || e.repeat) return;
+      const key = e.key.toLowerCase();
+      if (key === "arrowleft") jump(pageNumber - 1);
+      if (key === "arrowright") jump(pageNumber + 1);
+      if (key === "t") void launch(pageNumber, "text");
+      if (key === "p") void launch(pageNumber, "freedraw");
+      if (key === "n") modeTo("note");
+      if (key === "h" && selection) {
+        edit(undefined, { ...selection, color: ink });
+        dismiss();
+      }
+      if (key === "delete" && active) {
+        edit(active);
+        dismiss();
+      }
+    }
+    function up(e: KeyboardEvent) {
+      if (e.code === "Space") pan(false);
+    }
+    document.addEventListener("keydown", keys);
+    document.addEventListener("keyup", up);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      document.removeEventListener("keyup", up);
+    };
+  });
+  function point(e: MouseEvent) {
+    const el = (e.target as Element).closest<HTMLElement>("[data-surface]");
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    return {
+      n: Number(el.dataset.surface),
+      p: [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale] as Point,
+      el,
+    };
+  }
+  function click(e: MouseEvent) {
+    if ((e.target as Element).closest("button,g")) return;
+    const at = point(e);
+    if (!at) return;
+    const { p, n, el } = at;
+    if (mode === "note") {
+      write(newMark(n, "Note", [p, p]));
+      return;
+    }
+    if (mode === "figure" || (p[0] <= W && window.getSelection()?.toString().trim())) return;
+    const canvas = el.querySelector<HTMLCanvasElement>("." + s.sketch + " canvas");
+    if (canvas) {
+      const r = canvas.getBoundingClientRect(),
+        x = ((e.clientX - r.x) * canvas.width) / r.width,
+        y = ((e.clientY - r.y) * canvas.height) / r.height;
+      if (
+        canvas
+          .getContext("2d")
+          ?.getImageData(x - 4, y - 4, 9, 9)
+          .data.some((a, i) => i % 4 === 3 && a > 20)
+      ) {
+        const [a, b] = p;
+        const target = [...scenes[n].elements]
+          .reverse()
+          .find(
+            (item) =>
+              a >= Math.min(item.x, item.x + item.width) - 8 &&
+              a <= Math.max(item.x, item.x + item.width) + 8 &&
+              b >= Math.min(item.y, item.y + item.height) - 8 &&
+              b <= Math.max(item.y, item.y + item.height) + 8,
+          );
+        void launch(n, "selection", target?.id);
+        return;
+      }
+    }
+    const mark = [...marks].reverse().find((m) => m.page === n && m.quote && hitMark(m, p));
+    if (mark) {
+      activate(mark);
+      return;
+    }
+    if (p[0] > W && e.detail === 2) void launch(n, "text", undefined, undefined, p);
+  }
+  async function clarify(m: Mark) {
+    dismiss();
+    explain({ mark: m });
+    try {
+      const answer = await requestJson<ChatAssistantMessage>("papers/" + paperId + "/chat", {
+        message: "Explain this passage briefly in plain language: “" + m.quote + "”",
+        sourcePage: m.page,
+      });
+      if (!answer.citations.length) throw Error("No indexed source for this passage.");
+      explain((old) => (old?.mark === m ? { mark: m, answer } : old));
+    } catch (e) {
+      explain((old) =>
+        old?.mark === m
+          ? { mark: m, error: e instanceof Error ? e.message : "Unable to explain" }
+          : old,
+      );
+    }
+  }
+  function question(m: Mark) {
+    dismiss();
+    ask(
+      "Explain this passage from page " +
+        m.page +
+        " in plain language:\n“" +
+        m.quote +
+        "”\n" +
+        m.text,
+    );
+  }
+  async function search() {
+    if (!pdf || !find.trim()) return;
+    const query = find.toLowerCase().replace(/\s/g, "");
+    for (let i = 0; i < pdf.numPages; i++) {
+      const n = ((pageNumber - 1 + i + (result ? 1 : 0)) % pdf.numPages) + 1;
+      const text = await (await pdf.getPage(n)).getTextContent();
+      if (
+        text.items
+          .map((t) => ("str" in t ? t.str : ""))
+          .join("")
+          .toLowerCase()
+          .replace(/\s/g, "")
+          .includes(query)
+      ) {
+        jump(n);
+        found({ page: n, query });
+        fail("");
+        return;
+      }
+    }
+    fail("No matching text found.");
+  }
+  async function exportPdf() {
+    if (!pdf) return;
+    work("Preparing PDF…");
+    try {
+      await (await import("./exports")).annotated(pdf, marks, scenes, title);
+    } catch {
+      fail("Could not export this PDF. The original is unchanged.");
+    } finally {
+      work("");
+    }
+  }
+  const m = selection || active;
+  function dropPassage(e: React.DragEvent) {
+    e.preventDefault();
+    if (last.current && e.dataTransfer.getData("text/plain").trim() === last.current.quote)
+      void launch(0, "selection", undefined, source(last.current));
+  }
+  function markup(style: Mark["style"], color = active?.color || ink) {
+    if (!m) return;
+    edit(active, { ...m, style, color, updated: Date.now() });
+    dismiss();
   }
   return (
     <section className={s.viewer} data-testid="pdf-viewer-root" aria-label="PDF viewer">
       <div className={s.toolbar}>
-        <button aria-label="Previous page" disabled={pageNumber <= 1} onClick={() => go(pageNumber - 1)}>
-          ‹
+        <button
+          aria-label="Previous page"
+          disabled={pageNumber <= 1}
+          onClick={() => jump(pageNumber - 1)}
+        >
+          <ChevronLeft />
         </button>
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            go(Number(new FormData(e.currentTarget).get("page")));
+            jump(Number(new FormData(e.currentTarget).get("page")));
           }}
         >
           <input
             key={pageNumber}
             aria-label="Page number"
-            name="page"
             type="number"
+            name="page"
             min={1}
             max={pdf?.numPages || 1}
             required
@@ -405,37 +592,23 @@ export function PdfViewer({
         <button
           aria-label="Next page"
           disabled={!pdf || pageNumber >= pdf.numPages}
-          onClick={() => go(pageNumber + 1)}
+          onClick={() => jump(pageNumber + 1)}
         >
-          ›
+          <ChevronRight />
         </button>
-        <button
-          aria-label="Zoom out"
-          disabled={zoom <= 0.5}
-          onClick={() => setZoom(Math.max(0.5, zoom - 0.25))}
-        >
-          −
+        <button aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => resize(zoom - 0.25)}>
+          <Minus />
         </button>
-        <button
-          title="Fit width"
-          onClick={() => {
-            setZoom(1);
-            desk.current?.scrollTo({ left: 0 });
-          }}
-        >
+        <button title="Fit width" onClick={() => resize(1)}>
           {Math.round(zoom * 100)}%
         </button>
-        <button
-          aria-label="Zoom in"
-          disabled={zoom >= 3}
-          onClick={() => setZoom(Math.min(3, zoom + 0.25))}
-        >
-          +
+        <button aria-label="Zoom in" disabled={zoom >= 3} onClick={() => resize(zoom + 0.25)}>
+          <Plus />
         </button>
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void findNext();
+            void search();
           }}
         >
           <input
@@ -445,204 +618,418 @@ export function PdfViewer({
             value={find}
             onChange={(e) => {
               setFind(e.target.value);
-              setStatus("");
+              found(undefined);
             }}
           />
-          <button disabled={!find.trim()}>Find next</button>
+          <button title="Find next" aria-label="Find next" disabled={!find.trim()}>
+            <Search />
+          </button>
         </form>
-        <span role="status">{status}</span>
         <button
+          aria-label={bookmark ? "Bookmarked" : "Bookmark"}
           aria-pressed={!!bookmark}
+          title="Bookmark page"
           onClick={() =>
             bookmark
               ? edit(bookmark)
               : edit(
                   undefined,
-                  create("Bookmark", [
+                  newMark(pageNumber, "Bookmark", [
                     [0, 0],
                     [0, 0],
                   ]),
                 )
           }
         >
-          {bookmark ? "Bookmarked" : "Bookmark"}
+          <Bookmark />
+        </button>
+        <button
+          title="Export annotated PDF"
+          aria-label="Export annotated PDF"
+          disabled={!loaded || !!busy}
+          onClick={() => void exportPdf()}
+        >
+          <Download />
         </button>
         <a href={fileUrl} target="_blank" rel="noreferrer">
           Original ↗
         </a>
       </div>
-      <div className={s.toolbar}>
-        {tools.map((t) => (
+      <div className={s.tools}>
+        {tools.map(([tool, label, Icon]) => (
           <button
-            key={t}
-            aria-pressed={tool === t}
-            onClick={() => {
-              select(undefined);
-              setTool(t);
-              window.getSelection()?.removeAllRanges();
-            }}
+            key={tool}
+            aria-label={label}
+            title={label + (tool === "text" ? " (T)" : tool === "freedraw" ? " (P)" : "")}
+            disabled={!loaded || !pdf}
+            onClick={() => void launch(pageNumber, tool)}
           >
-            {t}
+            <Icon />
+            {tool === "freedraw" && "Draw"}
           </button>
         ))}
-        <input
-          type="color"
-          aria-label="Ink color"
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-        />
-        <button disabled={!canUndo} onClick={undo}>
-          Undo
-        </button>
-        <button disabled={!canRedo} onClick={redo}>
-          Redo
+        <button
+          title="Place sticky note (N)"
+          aria-label="Note"
+          aria-pressed={mode === "note"}
+          onClick={() => modeTo(mode === "note" ? undefined : "note")}
+        >
+          <StickyNote />
+          Note
         </button>
         <button
-          aria-pressed={margin}
-          onClick={() => {
-            setMargin(!margin);
-            if (!margin) setZoom(width / (width + extra));
-            else setZoom(1);
-          }}
+          title="Clip figure to research canvas"
+          aria-label="Clip figure"
+          aria-pressed={mode === "figure"}
+          onClick={() => modeTo(mode === "figure" ? undefined : "figure")}
         >
+          <Scan />
+        </button>
+        <button
+          title="Expand paper margin"
+          aria-pressed={margin}
+          onClick={() => resize(1, !margin)}
+        >
+          <PanelRightOpen />
           Canvas
         </button>
+        <button
+          title="Open or drop selected text here"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={dropPassage}
+          disabled={!loaded || !pdf}
+          onClick={() => void launch(0)}
+        >
+          <Shapes />
+          Research canvas
+        </button>
+        <button
+          disabled={!canUndo}
+          aria-label="Undo"
+          title="Undo annotation"
+          onClick={() => {
+            dismiss();
+            undo();
+          }}
+        >
+          <Undo2 />
+        </button>
+        <button
+          disabled={!canRedo}
+          aria-label="Redo"
+          title="Redo annotation"
+          onClick={() => {
+            dismiss();
+            redo();
+          }}
+        >
+          <Redo2 />
+        </button>
       </div>
-      {(answer || pending || failure) && (
-        <div className={s.explanation}>
-          <button
-            onClick={() => {
-              serial.current++;
-              explain(undefined);
-              fail("");
-              setPending(false);
-            }}
-          >
-            Close
-          </button>
-          {pending && <span role="status">Explaining this passage…</span>}
-          {failure && <span role="alert">{failure}</span>}
-          {answer && (
-            <>
-              <p>{answer.content}</p>
-              {answer.citations.map((c) => (
-                <button key={c.chunkId} onClick={() => go(c.page || 1)}>
-                  p. {c.page || 1} · {c.quote}
-                </button>
-              ))}
-            </>
-          )}
+      {recover && (
+        <button
+          className={s.hint}
+          onClick={() => {
+            const draft = JSON.parse(localStorage.getItem(draftKey)!);
+            jump(draft.page, draft);
+            write(draft);
+          }}
+        >
+          Resume unfinished note
+        </button>
+      )}
+      {(busy || mode) && (
+        <div className={s.hint}>
+          {busy ||
+            (mode === "note"
+              ? "Click anywhere to place a note"
+              : "Drag over a figure to clip it")}{" "}
+          {mode && <button onClick={dismiss}>Cancel</button>}
         </div>
       )}
-      {selection && (
-        <div className={s.actions}>
-          {ready && <button onClick={clarify}>Explain here</button>}
-          <button onClick={() => action("Highlight")}>Highlight</button>
-          <button onClick={() => action("Comment")}>Comment</button>
-          <button className="primary" onClick={() => action("Ask")}>
-            Ask about selection
-          </button>
-          <button onClick={() => select(undefined)}>Cancel</button>
+      {error && (
+        <div className={s.hint} role="alert">
+          {error} <button onClick={() => fail("")}>Dismiss</button>
         </div>
+      )}
+      <div
+        className={s.desk}
+        ref={desk}
+        onScroll={scrolled}
+        data-mode={mode}
+        data-pan={panning}
+        onDragStart={(e) => {
+          if (last.current) e.dataTransfer.setData("text/plain", last.current.quote);
+        }}
+        onPointerDown={(e) => {
+          const root = e.currentTarget;
+          if (panning || e.button === 1) {
+            e.preventDefault();
+            root.setPointerCapture(e.pointerId);
+            const x = root.scrollLeft + e.clientX,
+              y = root.scrollTop + e.clientY;
+            root.onpointermove = (ev) => root.scrollTo(x - ev.clientX, y - ev.clientY);
+            root.onlostpointercapture = () => {
+              root.onpointermove = null;
+            };
+            return;
+          }
+          activate(undefined);
+          expand(false);
+          if (note) {
+            setNote(undefined);
+            recovery(!!localStorage.getItem(draftKey));
+          }
+          const at = point(e);
+          if (at && at.p[0] > W && e.target === at.el) e.preventDefault();
+          if (!at || mode !== "figure") return;
+          e.preventDefault();
+          const { el, n } = at;
+          const canvas = el.querySelector<HTMLCanvasElement>('[data-testid="pdf-viewer-canvas"]');
+          if (!canvas) return;
+          const rect = canvas.getBoundingClientRect(),
+            x = e.clientX,
+            y = e.clientY;
+          el.setPointerCapture(e.pointerId);
+          el.onpointermove = (ev) =>
+            cropping([
+              Math.min(ev.clientX, x),
+              Math.min(ev.clientY, y),
+              Math.abs(ev.clientX - x),
+              Math.abs(ev.clientY - y),
+            ]);
+          const stop = () => {
+            el.onpointermove = null;
+            el.onpointerup = null;
+            el.onpointercancel = null;
+            cropping(undefined);
+          };
+          el.onpointercancel = stop;
+          el.onpointerup = (ev) => {
+            stop();
+            const a = Math.max(rect.x, Math.min(x, ev.clientX)),
+              b = Math.max(rect.y, Math.min(y, ev.clientY)),
+              w = Math.min(rect.right, Math.max(x, ev.clientX)) - a,
+              h = Math.min(rect.bottom, Math.max(y, ev.clientY)) - b;
+            if (w < 8 || h < 8) return;
+            const clip = document.createElement("canvas"),
+              ratio = canvas.width / rect.width;
+            clip.width = w * ratio;
+            clip.height = h * ratio;
+            clip.getContext("2d")!.drawImage(canvas, -(a - rect.x) * ratio, -(b - rect.y) * ratio);
+            void launch(0, "selection", undefined, {
+              title,
+              paper: paperId,
+              page: n,
+              quote: "",
+              image: clip.toDataURL(),
+            });
+          };
+        }}
+        onClick={click}
+      >
+        {pdf ? (
+          Array.from({ length: pdf.numPages }, (_, i) => (
+            <PdfPage
+              key={i}
+              pdf={pdf}
+              n={i + 1}
+              scale={scale}
+              full={full}
+              current={i + 1 === pageNumber}
+              scene={scenes[i + 1]}
+              focus={focus}
+              marks={marks.filter((a) => a.page === i + 1)}
+              note={write}
+              edit={edit}
+              draw={(id) => void launch(i + 1, "selection", id)}
+              search={result?.page === i + 1 ? result.query : ""}
+            />
+          ))
+        ) : (
+          <small>Opening PDF…</small>
+        )}
+      </div>
+      {crop && (
+        <div
+          className={s.crop}
+          style={{ left: crop[0], top: crop[1], width: crop[2], height: crop[3] }}
+        />
+      )}
+      {m && !note && !editor && !mode && (
+        <Floating desk={desk} anchor={m}>
+          <div className={s.actions}>
+            {m.quote && (
+              <>
+                <Palette
+                  color={active?.color || ink}
+                  choose={(c) => {
+                    choose(c);
+                    markup(m.style || "highlight", c);
+                  }}
+                />
+                <button
+                  title="Highlight (H)"
+                  aria-label="Highlight"
+                  onClick={() => markup("highlight")}
+                >
+                  <Highlighter />
+                </button>
+                <button
+                  title="Underline"
+                  aria-label="Underline"
+                  onClick={() => markup("underline")}
+                >
+                  <Underline />
+                </button>
+                <button
+                  title="Strikethrough"
+                  aria-label="Strikethrough"
+                  onClick={() => markup("strike")}
+                >
+                  <Strikethrough />
+                </button>
+              </>
+            )}
+            <button onClick={() => write(active || { ...m, kind: "Comment", color: ink })}>
+              {active?.text ? "Edit note" : "Comment"}
+            </button>
+            {ready && m.quote && <button onClick={() => void clarify(m)}>Explain here</button>}
+            {m.quote && (
+              <button aria-label="Ask about selection" onClick={() => question(m)}>
+                Ask AI
+              </button>
+            )}
+            <button
+              title="Copy"
+              aria-label="Copy"
+              onClick={() => {
+                void navigator.clipboard.writeText(m.quote || m.text);
+                dismiss();
+              }}
+            >
+              <Copy />
+            </button>
+            <button title="More actions" aria-label="More actions" onClick={() => expand(!more)}>
+              <Ellipsis />
+            </button>
+            {active && (
+              <button
+                aria-label="Delete annotation"
+                onClick={() => {
+                  edit(active);
+                  dismiss();
+                }}
+              >
+                <Trash2 />
+              </button>
+            )}
+            {more && (
+              <>
+                <button
+                  onClick={() => {
+                    void navigator.clipboard.writeText(
+                      (m.quote || m.text) + "\n— " + title + ", p. " + m.page,
+                    );
+                    dismiss();
+                  }}
+                >
+                  Copy with source
+                </button>
+                <button onClick={() => void launch(0, "selection", undefined, source(m))}>
+                  Send to research canvas
+                </button>
+              </>
+            )}
+          </div>
+        </Floating>
       )}
       {note && (
-        <form
-          key={note.id}
-          className={s.actions}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const text = String(new FormData(e.currentTarget).get("note")).trim();
-            if (text) {
+        <Floating desk={desk} anchor={note}>
+          <NoteEditor
+            key={note.id}
+            paperId={paperId}
+            mark={note}
+            save={(next) => {
               edit(
-                marks.find((m) => m.id === note.id),
-                { ...note, text },
+                marks.find((a) => a.id === note.id),
+                next,
               );
-              setNote(undefined);
+              finish(note);
+            }}
+            cancel={() => finish(note)}
+            remove={
+              marks.some((a) => a.id === note.id)
+                ? () => {
+                    edit(note);
+                    finish(note);
+                  }
+                : undefined
             }
-          }}
-        >
-          <textarea
-            required
-            autoFocus
-            name="note"
-            aria-label="Note text"
-            placeholder="Write a note…"
-            defaultValue={note.text}
-            maxLength={10000}
+            ask={() => question(note)}
           />
-          <button className="primary">Save note</button>
-          <button type="button" onClick={() => setNote(undefined)}>
-            Cancel
-          </button>
-        </form>
+        </Floating>
       )}
-      {error && <p role="alert">{error}</p>}
-      <div className={s.desk} ref={desk}>
-        {loading && !error && <small>Rendering page…</small>}
-        <div
-          style={{
-            width: full * scale,
-            height: height * scale,
-            margin: "0 auto",
-            visibility: loading ? "hidden" : "visible",
-          }}
-        >
-          <div
-            ref={surface}
-            className={s.surface}
-            style={{ width: full, height, transform: `scale(${scale})` }}
-            onPointerDown={() => select(undefined)}
-          >
-            <div className={s.sheet} ref={paper} />
-            <div className={s.sheet} ref={layer} />
-            <svg
-              aria-label="Drawing layer"
-              className={s.overlay}
-              width={full}
-              height={height}
-              style={{ pointerEvents: tool === "Select" ? "none" : "auto" }}
-              onPointerDown={start}
-              onPointerMove={(e) => move(e)}
-              onPointerUp={(e) => move(e, true)}
-              onPointerCancel={() => draw(undefined)}
-            >
-              {[...here.filter((m) => m.id !== draft?.id), ...(draft ? [draft] : [])].map((m) => (
-                <g
-                  data-id={m.id}
-                  key={m.id}
-                  stroke={m.color}
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                  onPointerDown={() => {
-                    if (tool === "Erase") edit(m);
-                  }}
-                >
-                  {drawing(m)}
-                </g>
-              ))}
-            </svg>
-            {here
-              .filter((m) => m.text && m.kind !== "Bookmark")
-              .map((m) => (
-                <button
-                  key={m.id}
-                  className={s.pin}
-                  style={{
-                    left: m.quote ? width - 46 : Math.min(full - 185, Math.max(0, m.points[0][0] + 12)),
-                    top: Math.min(height - 50, m.points[0][1]),
-                    pointerEvents: tool === "Select" ? "auto" : "none",
-                  }}
-                  title={m.text}
-                  onClick={() => setNote(m)}
-                >
-                  {m.quote ? "✎" : m.text}
-                </button>
+      {explanation && (
+        <Floating desk={desk} anchor={explanation.mark}>
+          <div className={s.explanation}>
+            <button aria-label="Close" onClick={dismiss}>
+              <X />
+            </button>
+            {explanation.error ||
+              (!explanation.answer ? (
+                "Explaining this passage…"
+              ) : (
+                <>
+                  <p>{explanation.answer.content}</p>
+                  {explanation.answer.citations.map((c) => (
+                    <button
+                      key={c.chunkId}
+                      onClick={() => {
+                        dismiss();
+                        jump(c.page || 1);
+                      }}
+                    >
+                      p. {c.page || 1} · {c.quote}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => {
+                      const { answer, mark } = explanation;
+                      if (answer)
+                        write({
+                          ...mark,
+                          kind: "Comment",
+                          text: [
+                            mark.text,
+                            answer.content,
+                            ...answer.citations.map((c) => "p. " + (c.page || 1) + " · " + c.quote),
+                          ]
+                            .filter(Boolean)
+                            .join("\n\n"),
+                        });
+                    }}
+                  >
+                    Save to notes
+                  </button>
+                </>
               ))}
           </div>
-        </div>
-      </div>
+        </Floating>
+      )}
+      {editor && (
+        <DrawingEditor
+          scope={editor.launch.page ? paperId : "library"}
+          {...editor}
+          close={(scene) => {
+            if (editor.launch.page) {
+              setScenes({ ...scenes, [editor.launch.page]: scene });
+              if (scene.elements.some((el) => el.x + el.width > W)) resize(zoom, true);
+            }
+            setEditor(undefined);
+          }}
+        />
+      )}
     </section>
   );
 }

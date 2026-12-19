@@ -7,14 +7,14 @@ Digest runs locally and uses the default browser for its interface. The static w
 Use a clean checkout on the target operating system with Node 22.13+ and pnpm 9.15.4. The macOS builds need Xcode Command Line Tools. Windows needs Inno Setup 6 in Program Files (x86). Linux needs dpkg-deb. The Node distribution must include its license or the build must be able to fetch the matching license.
 
 ```sh
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --config.node-linker=hoisted
 pnpm lint
 ./scripts/verify.sh
 pnpm package:desktop
 node scripts/smoke-desktop.mjs
 ```
 
-The smoke check installs the Windows EXE silently or extracts the PKG or DEB and launches its bundled runtime with a disposable profile. It checks offline PDF indexing, search and a second start. Also check the graphical launcher on a clean machine. Build and test each target on its own OS. The desktop workflow creates candidate artifacts on manual runs and version tags. It does not publish them.
+The smoke check installs the Windows EXE silently or extracts the PKG or DEB and launches its bundled runtime with a disposable profile. It checks the bundled drawing fonts, canvas storage, offline PDF indexing, search and a second start. Use the hoisted dependency layout above for packaging so Next.js standalone output contains no dangling pnpm links. Also check the graphical launcher on a clean machine. Build and test each target on its own OS. The desktop workflow creates candidate artifacts on manual runs and version tags. It does not publish them.
 
 | Target | Launcher | User data |
 | --- | --- | --- |

@@ -31,3 +31,4 @@ data-e2e/
 !.cursor/skills/factory-pstack/**
 !.cursor/skills/factory-long-horizon/
 !.cursor/skills/factory-long-horizon/**
+/public/excalidraw/

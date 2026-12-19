@@ -32,6 +32,16 @@ Digest opens your library in your default browser. The app runs on your computer
 3. Open **Notes** to return to a saved passage or edit an annotation. Your original PDF stays unchanged.
 4. Search the library by title, arXiv ID, or words from an indexed passage. Image-only scans need OCR before you can select or search their text.
 
+## Annotate and draw in the new reader
+
+The 0.2 reader is available from source. Earlier desktop downloads use the original drawing toolbar.
+
+- Drag across text and release to highlight, underline, strike through, copy, comment or ask a question. Click the passage again to change its colour. Click a comment pin to edit or resolve it.
+- Press **N** and click to place a sticky note. Drag it to move it. Open **Notes** to search, filter, preview equations and Markdown, jump back to a passage or export your notes.
+- Choose **Draw** or press **P** to write on the paper in Excalidraw. Press **T** for a text box. **Canvas** widens the margin. Choose **Done** to return to reading, then click an existing stroke to reopen its editing handles.
+- To collect material from different papers, select text and choose **More actions → Send to research canvas**, or choose **Clip figure** and drag a rectangle. The research canvas is shared across your local library. Source links open the corresponding page.
+- Export a drawing as PNG, SVG or editable Excalidraw. **Export annotated PDF** creates a separate copy with flattened markings and companion pages for comments or drawings extending past the paper.
+
 ## Study with a model
 
 In **Settings**, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio, or a custom OpenAI-compatible provider. Enter the model ID, base URL, and key as needed, then select **Save and test**. Local models run separately. Hosted providers may charge for requests, including the connection test.

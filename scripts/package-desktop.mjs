@@ -33,6 +33,7 @@ for (const item of ["server.js", "package.json", "node_modules", ".next"])
   copy(".next/standalone/" + item, path.join(runtime, item));
 copy(".next/static", path.join(runtime, ".next/static"));
 copy("public/pdf.worker.min.mjs", path.join(runtime, "public/pdf.worker.min.mjs"));
+copy("public/excalidraw", path.join(runtime, "public/excalidraw"));
 copy("lib/db/sqlite/migrations", path.join(runtime, "lib/db/sqlite/migrations"));
 copy("desktop/launch.mjs", path.join(runtime, "launch.mjs"));
 copy(process.execPath, path.join(runtime, win ? "node.exe" : "node"));
@@ -59,7 +60,7 @@ for (const name of ["server.js", ".next/required-server-files.json"]) {
     fs.readFileSync(file, "utf8").replaceAll(JSON.stringify(process.cwd()).slice(1, -1), "."),
   );
 }
-const notices = new Set();
+const notices = new Set([fs.readFileSync("desktop/notices/Excalidraw-LICENSE", "utf8")]);
 function scan(dir) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, f.name);
@@ -89,6 +90,13 @@ function scan(dir) {
 }
 scan(runtime);
 for (const pkg of [
+  "@excalidraw/excalidraw",
+  "katex",
+  "react-markdown",
+  "remark-math",
+  "rehype-katex",
+  "pdf-lib",
+  "lucide-react",
   "pdfjs-dist",
   "unpdf",
   "react",
@@ -97,8 +105,10 @@ for (const pkg of [
   "better-sqlite3",
   "sqlite-vec",
 ]) {
-  const file = "node_modules/" + pkg + "/LICENSE";
-  if (fs.existsSync(file)) notices.add(fs.readFileSync(file, "utf8"));
+  const dir = path.join("node_modules", pkg);
+  for (const name of fs.readdirSync(dir)) {
+    if (/^license(\..*)?$/i.test(name)) notices.add(fs.readFileSync(path.join(dir, name), "utf8"));
+  }
 }
 fs.writeFileSync(path.join(resources, "THIRD-PARTY-NOTICES.txt"), Array.from(notices).join("\n\n"));
 const artifact = releasePath(version, target);
