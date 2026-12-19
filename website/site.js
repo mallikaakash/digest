@@ -1,14 +1,16 @@
 const get=id=>document.getElementById(id);
 const tour=[
- ["Import","import","Start with a PDF or arXiv link.","Import a paper and search its text offline. Your library, annotations and sketches stay on your computer."],
+ ["Import","import","Bring an article into your library.","Upload a PDF or paste an arXiv, Hugging Face or direct PDF link. Digest turns readable web articles into searchable PDFs and keeps the source link."],
+ ["Study guide","guide","Find the main ideas first.","Open an indexed paper for key passages and page links. Connect a model to explain each section, including what to focus on and what to skim."],
  ["Annotate","notes","Keep the thought with the passage.","Select text to highlight, underline or add a comment. Search the notebook and jump straight back to the passage."],
  ["Draw","sketch","Draw directly on the paper.","Use Excalidraw to circle a figure, connect ideas with arrows or add a text box. Select a drawing to move, resize or edit it."],
  ["Notebook","drawing","Give your notes some room.","Expand the margin for diagrams. Write notes with Markdown and equations, then export a Markdown notebook or an annotated PDF."],
  ["Research canvas","board","Connect ideas across papers.","Clip a figure or send a passage to a shared canvas. Arrange the pieces, sketch connections and follow a source link back to its page."],
- ["Ask","read","Ask questions as you read.","Connect a model to ask about one passage or several papers. Follow a citation to check the answer against the original page."],
- ["Quiz","quiz","Test what stuck.","Generate questions from the paper, submit your answers and revisit the source for anything you missed."]
+ ["Ask","read","Check the evidence.","Turn on Research for up to three extra searches within a paper. Ask follow-ups, open cited pages or start a separate chat to compare papers."],
+ ["Quiz","quiz","Test what stuck.","Generate questions from the paper, submit your answers and revisit the source for anything you missed."],
+ ["GitHub","archive","Keep a record of what you learned.","Add a takeaway and preview the files before saving. Each paper gets a folder with its PDF, reading guide, notes, drawings, chat and quizzes."]
 ];
-let index = 3;
+let index = 1;
 const viewer = get("viewer");
 const reduceTurns = matchMedia("(prefers-reduced-motion: reduce)");
 const buttons = tour.map(([name], i) => {
@@ -109,7 +111,7 @@ function show(i, animate = true) {
     get("detail").textContent = get("explain").textContent = description;
     get("step-count").textContent = get("page-count").textContent = (index + 1) + " / " + tour.length;
     const box = document.querySelector(".enlarge");
-    box.scrollLeft = index === 0 ? (box.scrollWidth - box.clientWidth) / 2 : box.scrollWidth;
+    box.scrollLeft = ["import","archive"].includes(tour[index][1]) ? (box.scrollWidth - box.clientWidth) / 2 : box.scrollWidth;
     if (moving) flip(viewport, backwards ? snapshot(image, rect) : old, backwards ? old : null, backwards);
   }
   if (!animate || pages[next].complete) commit();
@@ -176,13 +178,14 @@ function selectOS(os){
  const windows=os==="win32-x64";
  const label=native?osNames[os]:"Source code";
  const note=source?(os==="source"?"Build and run Digest on your own machine.":"This installer is unavailable. The source build requires Node.js 22.13+ and pnpm 9.15.4."):
- mac?"Check About This Mac for your chip. This preview is not notarized and macOS may block installation.":
+ mac?"Check About This Mac for your chip. This PKG is unsigned and unnotarized. macOS may block it because Apple cannot verify the publisher.":
  windows?"For 64-bit Windows. This preview is unsigned and SmartScreen may display a warning.":
  "For Ubuntu 22.04+, Debian 12+ and compatible x86-64 desktops with a DEB installer.";
  get("install").textContent=source?"Extract the ZIP and open a terminal in the Digest folder. Run these commands and open the local address shown.":
- mac?"Open the PKG, follow the installer and open Digest from Applications. The library opens in your browser.":
+ mac?"Open the PKG, then launch Digest from Applications. If macOS blocks the installer, review Apple’s guidance below or choose the source download.":
  windows?"Run the EXE and choose Open Digest when setup finishes. Reopen it from the Start menu. Keep the console open while reading.":
  "Open the DEB in your software installer and click Install. Launch Digest from Applications and keep its terminal open while reading.";
+ get("mac-help").hidden=source||!mac;
  get("guide-os").textContent=label;
  document.querySelector("#start pre")?.remove();
  if(source){

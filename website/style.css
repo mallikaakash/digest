@@ -104,7 +104,8 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
 #guide-art[data-step="0"] .diagram:nth-of-type(1),
 #guide-art[data-step="1"] .diagram:nth-of-type(2),
 #guide-art[data-step="2"] .diagram:nth-of-type(3),
-#guide-art[data-step="3"] .diagram:nth-of-type(4) { display:block }
+#guide-art[data-step="3"] .diagram:nth-of-type(4),
+#guide-art[data-step="4"] .diagram:nth-of-type(5) { display:block }
 .guide-steps { border-top:1px solid var(--line);min-width:0 }
 .guide-steps li { padding:0; margin:0; border-bottom:1px solid var(--line) }
 .guide-steps li::before { top:26px; pointer-events:none; font-size:.8rem; color:#aaa }
@@ -117,7 +118,8 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
 .instruction > div::after { content:"";display:block;height:24px }
 #start .instruction[aria-hidden=true] { grid-template-rows:0fr;opacity:0 }
 #start .instruction > div > p { margin-top:0 }
-.guide-link { display:inline-block; margin-top:16px; font-size:.9rem; text-decoration:underline; text-underline-offset:4px }
+.guide-link[hidden] {display:none}
+.guide-link { display:block;width:fit-content; margin-top:16px; font-size:.9rem; text-decoration:underline; text-underline-offset:4px }
 @media(max-width:800px) {
   #guide-art { height:140px; margin:10px auto 0 }
   #start .instruction { padding-left:34px; padding-right:0 }
