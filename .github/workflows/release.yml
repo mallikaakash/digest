@@ -6,6 +6,10 @@ on:
         description: Successful desktop workflow run for a version tag
         required: true
         type: string
+      draft_only:
+        description: Keep verified files in a draft for testing
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: read
@@ -57,4 +61,8 @@ jobs:
           git archive --format=zip --prefix="Digest-$version/" -o "output/$file" "$TAG"
           (cd output && unzip -tq "$file" && sha256sum "$file" > "$file.sha256" && sha256sum --check *.sha256)
           gh release create "$TAG" output/* --verify-tag --title "Digest $version" --notes-file "docs/releases/$TAG.md" --draft
-          gh release edit "$TAG" --draft=false --latest
+      - name: Publish verified draft
+        if: inputs.draft_only == false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "$TAG" --draft=false --latest

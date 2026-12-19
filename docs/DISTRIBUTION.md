@@ -38,6 +38,6 @@ The JSON includes version, target, filename, bytes and sha256. Keep prior releas
 
 ## Publish a verified tag
 
-Push the version tag with the same version as package.json. Wait for all four jobs in the desktop workflow to pass. Add the release notes to `docs/releases/v<version>.md` on main. Run **Publish verified desktop release** on main with the numeric ID of that successful tag run. It checks the tag, native smoke tests, installer metadata and SHA-256 files, then publishes a GitHub release including the tagged source ZIP.
+Push the version tag with the same version as package.json. Wait for all four jobs in the desktop workflow to pass. Add the release notes to `docs/releases/v<version>.md` on main. Run **Publish verified desktop release** on main with the numeric ID of that successful tag run. It checks the tag, native smoke tests, installer metadata and SHA-256 files, then assembles a GitHub release including the tagged source ZIP. Select **Keep verified files in a draft for testing** to leave the current public downloads unchanged. After testing, publish that existing draft from GitHub Releases. Running the assembly workflow again for the same draft will fail because the tag already has a release.
 
 Run `node scripts/build-website.mjs --github` to build the public site with direct release links. This checks GitHub’s asset digests against the matching checksum files and requires all five downloads. Deploy only `website/dist`. Omit the flag for self-contained hosting with local installer files.
