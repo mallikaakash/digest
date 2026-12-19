@@ -1,4 +1,5 @@
 export type ArxivMetadata = {
+  revision: string;
   title: string;
   authors: string;
   abstract: string;
@@ -60,6 +61,13 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata
   }
 
   const entry = entryMatch[1];
+  const revision = extractTag(entry, "id")?.split("/abs/").pop()?.toLowerCase();
+  if (
+    !revision ||
+    !/v\d+$/.test(revision) ||
+    (revision !== arxivId && revision.replace(/v\d+$/, "") !== arxivId)
+  )
+    throw new ArxivClientError("Wrong revision", "invalid_response");
   const title = extractTag(entry, "title");
   const summary = extractTag(entry, "summary");
   if (!title) {
@@ -74,6 +82,7 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata
   }
 
   return {
+    revision,
     title,
     authors: authorNames.join(", "),
     abstract: summary ?? "",
@@ -82,12 +91,12 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivMetadata
 
 export async function downloadArxivPdf(arxivId: string, destinationPath: string): Promise<void> {
   const fs = await import("node:fs/promises");
-  const pdfUrl = `https://arxiv.org/pdf/${encodeURIComponent(arxivId)}.pdf`;
+  const pdfUrl = `https://arxiv.org/pdf/${arxivId}`;
   let response: Response;
   try {
     response = await fetch(pdfUrl, {
       headers: { "User-Agent": "digest/0.1 (self-hosted; contact: local)" },
-      redirect: "follow",
+      redirect: "error",
       signal: AbortSignal.timeout(120_000),
     });
   } catch {
@@ -98,10 +107,21 @@ export async function downloadArxivPdf(arxivId: string, destinationPath: string)
     throw new ArxivClientError(`PDF download failed with ${response.status}`, "fetch_failed");
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer());
+  const buffer = await bounded(response, 64 * 1024 * 1024);
   if (buffer.length < 1024 || !buffer.subarray(0, 5).toString("utf8").startsWith("%PDF")) {
     throw new ArxivClientError("Downloaded file is not a valid PDF", "invalid_response");
   }
 
   await fs.writeFile(destinationPath, buffer);
+}
+export async function bounded(response: Response, limit: number) {
+  if (!response.ok || !response.body) throw Error("Missing response");
+  const parts: Buffer[] = [];
+  let length = 0;
+  for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
+    length += part.byteLength;
+    if (length > limit) throw Error("Source too large");
+    parts.push(Buffer.from(part));
+  }
+  return Buffer.concat(parts);
 }

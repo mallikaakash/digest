@@ -18,7 +18,7 @@ Suppose you ask “Does the gain survive a smaller training set?” The path thr
 | Extract | The local reader saves the PDF. Indexing reconstructs page text and infers headings using typography and heading patterns. | Run [local vision](VISION.md) to transcribe scans and read diagrams. Figures and complex columns can lose meaning in text extraction. |
 | Chunk | Each passage has an ID, paper, page and section. A heading or page break starts a new passage. Long passages split near sentence or word boundaries within 1,800 characters. | An experimental condition can fall in the adjacent chunk. |
 | Embed | The offline default uses SQLite FTS5 and BM25 term ranking. Embeddings are optional. | Shared terms help. “Smaller training set” and “low-resource regime” may share no terms. |
-| Index | Digest embeds batches of up to 32 passages, then replaces text and vectors in a SQLite transaction using sqlite-vec. Reindexing invalidates cached guide explanations. | Changing embedding models changes the meaning of the coordinates. Reindex affected papers before comparing distances. |
+| Index | Digest embeds batches of up to 32 passages, then replaces text and vectors in a SQLite transaction using sqlite-vec. Unchanged source revisions retain saved explanations. | Changing embedding models changes the meaning of the coordinates. Reindex affected papers before comparing distances. |
 | Retrieve | Digest ranks terms, boosts exact matches and numbered figure or table references in chat, and combines optional vector results by chunk ID. | A full question rarely occurs verbatim. A short term such as “ablation” can work better. |
 | Answer | The chat provider gets the question and retrieved text with IDs, pages and section labels. The model returns Markdown and cited IDs. Digest keeps only retrieved IDs and attaches excerpts from the text. | An ID establishes where to look. It cannot establish that the passage supports every claim. Check the linked page. |
 
@@ -27,7 +27,7 @@ Suppose you ask “Does the gain survive a smaller training set?” The path thr
 - Library search considers up to 40 keyword and 30 vector hits. It can work with no chat provider.
 - Single-paper chat usually retrieves six passages and supplies up to six recent messages. A clarification tied to a selection uses the page context. **Research** asks the model to plan up to three additional searches and fetches up to two passages per search within the same paper.
 - A comparison retrieves up to four passages per paper and keeps ten overall in round-robin order. Digest requires valid citations from at least two papers before showing a model comparison. A three-paper answer still needs checking for coverage of all three.
-- The opening guide ranks extracted sentences locally. Detailed explanations use the configured model on representative passages. A short excerpt can omit important context. Chat excerpts start at a literal question match when present, otherwise at the beginning of the passage, and are limited to 200 characters.
+- The [paper index](PAPER_INDEX.md) links verified quotations to source blocks. The opening guide also ranks extracted sentences locally. Detailed explanations use the configured model on representative passages. A short excerpt can omit important context. Chat excerpts start at a literal question match when present, otherwise at the beginning of the passage, and are limited to 200 characters.
 
 ### What leaves the laptop
 

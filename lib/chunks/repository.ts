@@ -16,6 +16,7 @@ export type ChunkRecord = {
 };
 
 export type ChunkInsert = {
+  id?: string;
   paperId: string;
   content: string;
   section?: string | null;
@@ -68,7 +69,7 @@ export function insertChunks(rows: ChunkInsert[]): ChunkRecord[] {
   const created: ChunkRecord[] = [];
   const runMany = db.transaction((items: ChunkInsert[]) => {
     for (const item of items) {
-      const id = randomUUID();
+      const id = item.id ?? randomUUID();
       const embeddingBuffer = item.embedding ? encodeEmbedding(item.embedding) : null;
       insert.run(
         id,

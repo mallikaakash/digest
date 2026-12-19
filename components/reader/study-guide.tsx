@@ -67,7 +67,7 @@ export function StudyGuide({
         title={c.quote}
         onClick={() => jump(c)}
       >
-        p. {c.page ?? "?"} ↗
+        {c.page ? "p. " + c.page : "Source"} ↗
       </button>
     );
   }

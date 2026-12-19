@@ -82,6 +82,17 @@ async function check(first) {
         );
         const { id } = await api("papers", { method: "POST", body: form });
         assert.equal((await api("papers/" + id + "/ingest", { method: "POST" })).status, "ready");
+        const index = await api("papers/" + id + "/index");
+        assert.equal(index.source.format, "pdf");
+        assert.equal(index.analysis, null);
+        assert.match(index.source.blocks[0].content, /fixture/i);
+        const clip = await api("papers/" + id + "/index", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "clip", blockId: index.source.blocks[0].id }),
+        });
+        assert.match(clip.png, /^iVBOR/);
+        console.log("Source map and local evidence clipping passed");
         // Exercise the packaged image renderer on CI without downloading weights.
         if (process.env.GITHUB_ACTIONS === "true") {
           const options = {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({page:1})};

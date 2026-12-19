@@ -45,6 +45,7 @@ export function chunkPageTexts(
         flush();
         section = line;
       }
+      if (/^(?:Fig(?:ure)?\.?|Table)\s+\d+/i.test(line)) flush();
       buffer += line + " ";
     }
     flush();

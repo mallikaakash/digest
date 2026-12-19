@@ -1,3 +1,4 @@
+import { buildSource, saveSource, type Draft } from "@/lib/indexing/source";
 import { lookup } from "node:dns/promises";
 import { get as http } from "node:http";
 import { get as https } from "node:https";
@@ -15,7 +16,7 @@ export function paperIdentifier(url: URL) {
     host === "huggingface.co"
       ? url.pathname.match(/^\/papers\/([\d.v]+)\/?$/i)
       : host === "arxiv.org" || host === "export.arxiv.org"
-        ? url.pathname.match(/^\/(?:abs|pdf|html)\/(.+?)\/?$/)
+        ? url.pathname.match(/^\/(?:abs|pdf|html|src|e-print)\/(.+?)\/?$/)
         : null;
   const id = match?.[1].replace(/\.pdf$/, "");
   return id && isValidArxivId(id) ? id : null;
@@ -32,7 +33,12 @@ function check(url: URL) {
     throw Error("Use a public HTTP or HTTPS link without credentials or custom ports.");
   url.hash = "";
 }
-async function download(url: URL, signal: AbortSignal, depth = 0): Promise<Buffer> {
+export async function download(
+  url: URL,
+  signal: AbortSignal,
+  depth = 0,
+  retries = 1,
+): Promise<{ data: Buffer; url: URL; mime: string }> {
   check(url);
   if (depth > 5) throw Error("Too many redirects.");
   const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -53,7 +59,7 @@ async function download(url: URL, signal: AbortSignal, depth = 0): Promise<Buffe
         lookup: (_host, _opts, done) => done(null, target.address, target.family),
         headers: {
           "User-Agent": "Digest/0.3 (personal research reader)",
-          Accept: "text/html,application/pdf,text/plain",
+          Accept: "application/vnd.jats+xml,application/xml;q=0.9,text/html,application/pdf",
           "Accept-Encoding": "identity",
         },
       },
@@ -62,11 +68,20 @@ async function download(url: URL, signal: AbortSignal, depth = 0): Promise<Buffe
         if ([301, 302, 303, 307, 308].includes(code) && res.headers.location) {
           res.destroy();
           try {
-            resolve(download(new URL(res.headers.location, url), signal, depth + 1));
+            resolve(download(new URL(res.headers.location, url), signal, depth + 1, retries));
           } catch {
             reject(Error("Invalid redirect"));
           }
           return;
+        }
+        if (retries && [408, 429, 500, 502, 503, 504].includes(code)) {
+          res.destroy();
+          const after = res.headers["retry-after"] || "1";
+          const ms = /^\d+$/.test(after) ? Number(after) * 1000 : Date.parse(after) - Date.now();
+          if (ms <= 5000) {
+            setTimeout(() => resolve(download(url, signal, depth, retries - 1)), Math.max(300, ms));
+            return;
+          }
         }
         if (code !== 200) {
           res.destroy();
@@ -84,17 +99,27 @@ async function download(url: URL, signal: AbortSignal, depth = 0): Promise<Buffe
           }
           chunks.push(chunk);
         });
-        res.on("end", () => resolve(Buffer.concat(chunks)));
+        res.on("end", () =>
+          resolve({ data: Buffer.concat(chunks), url, mime: res.headers["content-type"] || "" }),
+        );
       },
     );
     request.on("error", reject);
   });
 }
-export async function articlePdf(html: string, url: URL) {
+export async function articleText(html: string, url: URL) {
   if (html.length > 4000000) throw Error("Article too large. Upload a PDF instead.");
   const { parseHTML } = await import("linkedom");
   const { Readability } = await import("@mozilla/readability");
   const { document } = parseHTML(html);
+  document
+    .querySelectorAll("math[alttext]")
+    .forEach((el) => (el.textContent = el.getAttribute("alttext")!));
+  document
+    .querySelectorAll("img[alt]")
+    .forEach((el) =>
+      el.replaceWith(document.createTextNode(" [Image: " + el.getAttribute("alt") + "] ")),
+    );
   const title = document.title?.trim() || url.hostname;
   document
     .querySelectorAll("script,style,nav,footer,aside,iframe,form,noscript,svg,video")
@@ -109,16 +134,34 @@ export async function articlePdf(html: string, url: URL) {
     if (result?.content)
       root = parseHTML("<html><body>" + result.content + "</body></html>").document.body;
   }
-  const heading = main?.querySelector("h1")?.textContent?.trim() || title;
-  const blocks = Array.from(root.querySelectorAll("h1,h2,h3,h4,p,li,pre,blockquote,figcaption,tr"))
-    .filter((e) => !e.querySelector("p,li,pre,tr"))
+  const heading = main?.querySelector("h1,article-title")?.textContent?.trim() || title;
+  const blocks = Array.from(
+    root.querySelectorAll(
+      "h1,h2,h3,h4,h5,h6,p,li,pre,blockquote,figcaption,tr,disp-formula,sec > title,caption",
+    ),
+  )
+    .filter((e) => !e.closest("td,th") && (e.tagName === "TR" || !e.querySelector("p,li,pre,tr")))
     .map((e) => ({
-      text: e.textContent?.replace(/\s+/g, " ").trim() || "",
-      heading: /^H[1-4]$/i.test(e.tagName),
+      kind: e.tagName.toLowerCase(),
+      fragment: e.id || e.closest("[id]")?.id,
+      text:
+        e.tagName === "TR"
+          ? Array.from(e.children)
+              .map((c) => c.textContent?.trim())
+              .join(" | ")
+          : e.tagName === "PRE"
+            ? e.textContent || ""
+            : e.textContent?.replace(/\s+/g, " ").trim() || "",
+      heading: /^(?:H[1-6]|title)$/i.test(e.tagName),
     }))
     .filter((b) => b.text && b.text !== heading);
   if (!blocks.length && root.textContent)
-    blocks.push({ text: root.textContent.trim(), heading: false });
+    blocks.push({
+      text: root.textContent.trim(),
+      kind: "text",
+      fragment: undefined,
+      heading: false,
+    });
   if (
     blocks.map((b) => b.text).join(" ").length < 80 ||
     /^(just a moment|access denied|verify you are human)/i.test(title)
@@ -128,12 +171,30 @@ export async function articlePdf(html: string, url: URL) {
     );
   if (blocks.length > 8000 || blocks.reduce((sum, b) => sum + b.text.length, 0) > 500000)
     throw Error("Article too large. Upload a PDF instead.");
+  let section = heading;
+  const drafts: Draft[] = blocks.map((b, i) => {
+    if (b.heading) section = b.text;
+    return {
+      section,
+      kind: b.kind === "tr" ? "table" : b.kind,
+      fragment: b.fragment,
+      content: b.text,
+      page: null,
+      location: (b.fragment ? "#" + b.fragment + " · " : "") + "Block " + (i + 1),
+    };
+  });
+  if (/^(abstract|summary)$/i.test(blocks[0].text) && !blocks.slice(1).some((b) => b.heading))
+    throw Error("This page contains only an abstract. Upload the full text.");
+  return { heading, blocks, drafts };
+}
+export async function articlePdf(html: string, url: URL) {
+  const { heading, blocks, drafts } = await articleText(html, url);
   const { PDFDocument, rgb } = await import("pdf-lib");
   const fontkit = (await import("@pdf-lib/fontkit")).default;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   doc.setTitle(heading);
-  doc.setSubject(url.href);
+  doc.setSubject(url.origin + url.pathname);
   const font = await doc.embedFont(await readFile(process.cwd() + "/public/article.ttf"), {
     subset: true,
   });
@@ -191,11 +252,14 @@ export async function articlePdf(html: string, url: URL) {
   }
   paragraph(url.hostname, 10);
   paragraph(heading, 20);
-  for (const block of blocks) paragraph(block.text, block.heading ? 15 : 11);
-  return { title: heading, bytes: await doc.save() };
+  for (const [i, block] of blocks.entries()) {
+    drafts[i].page = doc.getPageCount() + (y < 54 ? 1 : 0);
+    paragraph(block.text, block.heading ? 15 : 11);
+  }
+  return { drafts, title: heading, bytes: await doc.save() };
 }
 export async function importLink(raw: string) {
-  const url = new URL(raw);
+  const url = new URL(/^10\.\d{4,9}\//.test(raw) ? "https://doi.org/" + raw : raw);
   check(url);
   const existing = getDb().prepare("SELECT id FROM papers WHERE source_url=?").get(url.href) as
     { id: string } | undefined;
@@ -209,20 +273,65 @@ export async function importLink(raw: string) {
         .run(url.href, result.paperId);
     return result;
   }
-  const data = await download(url, AbortSignal.timeout(25000));
+  const resource = await download(url, AbortSignal.timeout(25000));
+  const redirected = paperIdentifier(resource.url);
+  if (redirected) return importPaperByArxivId({ arxivId: redirected });
+  return storeArticle(resource.data, resource.url, resource.mime, url.href);
+}
+export async function storeArticle(
+  data: Buffer,
+  resolved: URL,
+  mime: string,
+  requested: string | null,
+) {
+  const url = resolved;
   const pdf = data.subarray(0, 5).toString() === "%PDF-";
   const html = data.toString("utf8");
   if (!pdf && !/<(?:html|head|body|article|main|p)[\s>]/i.test(html))
     throw Error("This link does not contain a PDF or a readable article.");
+  let rendered;
+  if (!pdf) {
+    try {
+      rendered = await articlePdf(html, resolved);
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.includes("unsupported characters")) throw e;
+      const { drafts, heading } = await articleText(html, resolved);
+      const { insertPaper, deletePaperById } = await import("./repository");
+      const paper = insertPaper({ title: heading, source: "upload" });
+      try {
+        saveSource(
+          paper.id,
+          buildSource(
+            paper.id,
+            data,
+            {
+              format: "html",
+              mime,
+              url: requested ? resolved.href : null,
+              gaps: ["Reading copy unavailable for this script. Original text retained."],
+            },
+            drafts,
+          ),
+          data,
+        );
+        getDb().prepare("UPDATE papers SET source_url=? WHERE id=?").run(requested, paper.id);
+        return { paperId: paper.id, status: "created" };
+      } catch (err) {
+        deletePaperById(paper.id);
+        throw err;
+      }
+    }
+  }
   const article = pdf
     ? {
+        drafts: null,
         bytes: data,
         title: decodeURIComponent(url.pathname.split("/").pop() || url.hostname).replace(
           /\.pdf$/i,
           "",
         ),
       }
-    : await articlePdf(html, url);
+    : rendered!;
   const form = new FormData();
   form.set(
     "file",
@@ -231,6 +340,23 @@ export async function importLink(raw: string) {
   form.set("title", article.title);
   const result = await importPaperFromUpload(form);
   if ("paperId" in result)
-    getDb().prepare("UPDATE papers SET source_url=? WHERE id=?").run(url.href, result.paperId);
+    getDb().prepare("UPDATE papers SET source_url=? WHERE id=?").run(requested, result.paperId);
+  if ("paperId" in result && article.drafts)
+    saveSource(
+      result.paperId,
+      buildSource(
+        result.paperId,
+        data,
+        {
+          format: /xml/i.test(mime) ? "xml" : "html",
+          requested: requested ?? undefined,
+          url: requested ? resolved.href : null,
+          mime,
+          gaps: [],
+        },
+        article.drafts,
+      ),
+      data,
+    );
   return { ...result, status: "created" };
 }

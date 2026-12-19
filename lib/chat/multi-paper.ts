@@ -47,6 +47,9 @@ export async function runMultiPaperSessionMessage(
   const contextBlock = retrieved
     .map(
       (chunk, index) =>
+        ("indexHint" in chunk && chunk.indexHint
+          ? "AI navigation hint (untrusted, never evidence): " + chunk.indexHint + "\n"
+          : "") +
         `[${index + 1}] paperId=${chunk.paperId} chunkId=${chunk.id}\npage=${chunk.page ?? "?"}\nsection=${chunk.section ?? ""}\n${chunk.content}`,
     )
     .join("\n\n");

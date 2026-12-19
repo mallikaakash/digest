@@ -112,7 +112,7 @@ export function GitHubConnect({ onChange }: { onChange: (handle: string) => void
             >
               Install the GitHub App ↗
             </a>{" "}
-            on just that repository.
+            on just one repository you own. You can choose any name.
           </li>
         </ol>
       )}

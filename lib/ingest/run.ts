@@ -1,3 +1,4 @@
+import { buildSource, current, saveSource } from "@/lib/indexing/source";
 import { visualDrafts } from "./vision";
 import { getDb } from "@/db";
 import fs from "node:fs/promises";
@@ -5,7 +6,7 @@ import fs from "node:fs/promises";
 import { deleteChunksForPaper, insertChunks } from "@/lib/chunks/repository";
 import { EmbeddingProviderError, getEmbeddingProvider } from "@/lib/embeddings/provider";
 import { chunkPageTexts, metadataFallbackChunks } from "@/lib/ingest/chunk";
-import { extractPdfPages } from "@/lib/pdf/extract";
+import { extractPdfPages, locatePdfText } from "@/lib/pdf/extract";
 import { findPaperById, updatePaper } from "@/lib/papers/repository";
 import { resolvePaperPdfAbsolutePath } from "@/lib/storage/papers";
 
@@ -35,31 +36,53 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
   updatePaper(paperId, { ingestStatus: "processing", ingestError: null });
 
   try {
-    const absolutePath = resolvePaperPdfAbsolutePath(paper.filePath, paperId);
-    await fs.access(absolutePath);
-
-    const pages = await extractPdfPages(absolutePath);
-    let drafts = chunkPageTexts(pages);
-    if (drafts.length === 0) {
-      drafts = metadataFallbackChunks({
-        title: paper.title,
-        abstract: paper.abstract,
-        authors: paper.authors,
-      });
+    const previous = current(paperId)?.source;
+    let source = previous;
+    if (!source || (source.format === "pdf" && paper.filePath)) {
+      const absolutePath = resolvePaperPdfAbsolutePath(paper.filePath, paperId);
+      const bytes = await fs.readFile(absolutePath);
+      const pages = await extractPdfPages(bytes);
+      const gaps = pages
+        .filter((p) => !p.text.trim())
+        .map((p) => "No selectable text on page " + p.page);
+      const drafts = chunkPageTexts(pages);
+      const readable = drafts.length ? drafts : metadataFallbackChunks(paper);
+      if (!drafts.length) gaps.push("Metadata only. No searchable pages.");
+      source = buildSource(
+        paperId,
+        bytes,
+        {
+          format: "pdf",
+          mime: "application/pdf",
+          arxiv: paper.arxivId ? (paper.sourceUrl?.split("/pdf/")[1] ?? paper.arxivId) : undefined,
+          url: paper.sourceUrl ?? (paper.arxivId ? "https://arxiv.org/pdf/" + paper.arxivId : null),
+          gaps,
+        },
+        readable.map((d) => ({
+          ...d,
+          rect:
+            d.page && pages[d.page - 1] ? locatePdfText(pages[d.page - 1], d.content) : undefined,
+          location: "Page " + d.page,
+        })),
+      );
     }
-
+    const active = source;
+    const drafts = source.blocks;
     const embeddings = await embedInBatches(drafts.map((draft) => draft.content));
     if (embeddings.length !== drafts.length) {
       throw new Error("Embedding count mismatch");
     }
 
     getDb().transaction(() => {
+      saveSource(paperId, active);
       const visuals = visualDrafts(paperId);
       deleteChunksForPaper(paperId);
-      getDb().prepare("DELETE FROM study_guides WHERE paper_id=?").run(paperId);
+      if (previous?.revision !== active.revision)
+        getDb().prepare("DELETE FROM study_guides WHERE paper_id=?").run(paperId);
       insertChunks(
         drafts.map((draft, index) => ({
           paperId,
+          id: draft.id,
           content: draft.content,
           section: draft.section,
           page: draft.page,

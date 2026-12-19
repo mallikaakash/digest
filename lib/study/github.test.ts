@@ -19,7 +19,7 @@ it("keeps tokens server-side and fails closed after installation changes", async
       if (url.includes("/repositories?"))
         return Response.json({
           total_count: count,
-          repositories: [{ id: repoId, full_name: "reader/digest-papers" }],
+          repositories: [{ id: repoId, full_name: "reader/my-reading-list" }],
         });
       return Response.json({
         total_count: 1,
@@ -54,7 +54,7 @@ it("keeps tokens server-side and fails closed after installation changes", async
     vi.advanceTimersByTime(15000);
     const ready = await poll();
     expect(JSON.stringify(ready)).not.toContain("secret-token");
-    expect(ready.repository).toBe("reader/digest-papers");
+    expect(ready.repository).toBe("reader/my-reading-list");
     const key = ready.handle!;
     expect((await credentials(key)).repoId).toBe(42);
     count = 2;

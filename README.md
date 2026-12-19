@@ -34,6 +34,10 @@ Digest opens your library in your default browser. The app runs on your computer
 
 ## Study guides and web imports
 
+- **Read source** opens the indexed text. arXiv and Hugging Face papers use revision-pinned TeX first, then HTML or a PDF. Choose **Get PDF to annotate** on a source-only import. You can also paste a DOI or upload a saved HTML or XML article.
+- **Build paper guide** in Chat sends the available text to your configured provider after you confirm. Review the coverage gaps, destination, estimated input and call count first. Digest reads, synthesizes and checks the evidence. Select a claim’s location to highlight the original quotation. The guide distinguishes reported limitations from reviewer questions.
+- The [paper index](docs/PAPER_INDEX.md) runs without a model for reading, search and restoration. For older library entries, choose **Reindex** to build a source map from the local file.
+
 
 - **Import link** accepts arXiv IDs, Hugging Face paper links, direct PDF links and public web articles. Digest saves a searchable text PDF for an article and keeps the source URL. Images, interactive content and original layout may be missing. For pages behind sign-in, unsupported scripts or complex layouts, print to PDF in your browser and upload the file.
 - **Study guide** opens in Chat after indexing. It highlights key passages locally and links back to their pages. Reindex older papers to detect headings. Sections without clear headings use page numbers. Choose **Explain section** or explain all remaining sections to send selected extracts to your configured model. Check each explanation against the cited text.
@@ -49,9 +53,9 @@ Zoom into either column with Ctrl or Command plus the wheel. Digest remembers th
 
 ### Keep a GitHub archive
 
-Choose **Add to GitHub** in a paper or comparison. Use your personal `digest-papers` repository. Builds configured with the GitHub App support browser authorization. Other builds offer a fine-grained token form. [Set up GitHub and check permissions](docs/GITHUB.md).
+Choose **Add to GitHub** in a paper or comparison. Select one repository you own. Its name is up to you. Builds configured with the GitHub App support browser authorization. Other builds offer a fine-grained token form. [Set up GitHub and check permissions](docs/GITHUB.md).
 
-Preview the destination and files before confirming. Paper snapshots include the PDF, source, guide, notes, page drawings, paper chat, goals and quizzes. Comparison snapshots include each paper and the shared conversation. Git retains earlier revisions. Saves are manual and one-way.
+Preview the destination and files before confirming. Paper snapshots include the revision index, source link, guide, notes, page drawings, paper chat, goals and quizzes. Comparison snapshots include each paper and the shared conversation. Git retains earlier revisions. Saves are manual. Original files are optional. Restore the source index and analysis from the three data files in a revision folder with **Library → Add paper → Restore index**.
 
 ## Annotate and draw in the new reader
 

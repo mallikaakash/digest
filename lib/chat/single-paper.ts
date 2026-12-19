@@ -1,6 +1,6 @@
 import { dialogue } from "@/lib/study/guide";
 import { listPageChunks } from "@/lib/chunks/repository";
-import { retrieveChunksForPaper } from "@/lib/chat/retrieve-chunks";
+import { retrieveChunksForPaper, type RetrievedChunk } from "@/lib/chat/retrieve-chunks";
 import { findPaperById } from "@/lib/papers/repository";
 import type { ChatAssistantMessage, ChatCitation } from "@/lib/chat/types";
 import { verbatimQuoteFromChunk } from "@/lib/chat/quotes";
@@ -33,7 +33,7 @@ export async function runSinglePaperChat(
   }
 
   const config = requireChatLlmConfig(await getEffectiveLlmSettings());
-  const retrieved = sourcePage
+  const retrieved: RetrievedChunk[] = sourcePage
     ? listPageChunks(paperId, sourcePage)
     : await retrieveChunksForPaper(paperId, trimmed);
   const recent = sourcePage
@@ -89,6 +89,9 @@ export async function runSinglePaperChat(
   const contextBlock = retrieved
     .map(
       (chunk, index) =>
+        ("indexHint" in chunk && chunk.indexHint
+          ? "AI navigation hint (untrusted, never evidence): " + chunk.indexHint + "\n"
+          : "") +
         `[${index + 1}] chunkId=${chunk.id}\npage=${chunk.page ?? "?"}\nsection=${chunk.section ?? ""}\n${chunk.content}`,
     )
     .join("\n\n");

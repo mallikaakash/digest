@@ -51,12 +51,13 @@ function parseAssistantJson(raw: string): ChatCompletionResponse {
   return { content, citedChunkIds };
 }
 
-export async function completeChatJson(
+export async function completeRaw(
   config: EffectiveLlmSettings & { chatModel: string },
   messages: ChatMessage[],
   fetchImpl: typeof fetch = fetch,
-): Promise<LlmChatResult> {
-  if (config.llmProvider === "disabled") throw new LlmCompletionError("Choose a provider in Settings.");
+): Promise<string> {
+  if (config.llmProvider === "disabled")
+    throw new LlmCompletionError("Choose a provider in Settings.");
   const adapter = adapters[config.llmProvider];
   const response = await fetchImpl(config.chatBaseUrl + adapter.path, {
     method: "POST",
@@ -73,5 +74,10 @@ export async function completeChatJson(
   const raw = adapter.text(await response.json());
   if (typeof raw !== "string" || !raw.trim())
     throw new LlmCompletionError("Provider did not return a text answer.");
-  return parseAssistantJson(raw);
+  return raw;
+}
+export async function completeChatJson(
+  ...args: Parameters<typeof completeRaw>
+): Promise<LlmChatResult> {
+  return parseAssistantJson(await completeRaw(...args));
 }

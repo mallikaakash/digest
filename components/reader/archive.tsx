@@ -70,8 +70,12 @@ export function Archive({
                 session,
                 ...(configured
                   ? { handle }
-                  : { repository: "digest-papers", token: String(data.get("token")).trim() }),
+                  : {
+                      repository: String(data.get("repository")).trim(),
+                      token: String(data.get("token")).trim(),
+                    }),
                 reflection: data.get("reflection"),
+                includePdf: data.has("pdf"),
                 create,
                 confirmation: preview?.confirmation,
               });
@@ -109,13 +113,17 @@ export function Archive({
                     checked={create}
                     onChange={(e) => setCreate(e.target.checked)}
                   />{" "}
-                  Create a private digest-papers repository
+                  Create a private repository
                 </label>
-                {!create && (
-                  <small>
-                    Use your own initialized <strong>digest-papers</strong> repository.
-                  </small>
-                )}
+                <label>
+                  Repository name
+                  <input
+                    required
+                    name="repository"
+                    defaultValue={saved?.repository.split("/").pop() || "digest-papers"}
+                  />
+                </label>
+                {!create && <small>Use your own initialized repository.</small>}
                 <label>
                   GitHub token
                   <input type="password" autoComplete="off" required name="token" />
@@ -133,6 +141,14 @@ export function Archive({
                 </small>
               </>
             )}
+            <small>
+              Includes the full source index, study notes and chat. Only share material you have
+              permission to publish.
+            </small>
+            <label>
+              <input type="checkbox" name="pdf" /> Include the PDF and original source files if
+              available
+            </label>
             <label>
               What I learned
               <textarea
@@ -158,7 +174,7 @@ export function Archive({
               ))}
               {preview.source && <p>{preview.source}</p>}
               <p>
-                Includes the PDF, source link, saved notes, drawings, guide,{" "}
+                Includes the text index, source link, saved notes, drawings, guide,{" "}
                 {session ? "comparison chat" : "paper chat"}, goals and quizzes. Check sharing
                 rights and any sensitive links. This replaces the listed files. Previous versions
                 remain in Git history.

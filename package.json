@@ -1,6 +1,6 @@
 {
   "name": "digest",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "packageManager": "pnpm@9.15.4",
   "scripts": {
@@ -19,7 +19,7 @@
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
     "@mozilla/readability": "^0.6.0",
-    "@napi-rs/canvas": "0.1.100",
+    "@napi-rs/canvas": "1.2.1",
     "@pdf-lib/fontkit": "^1.1.1",
     "better-sqlite3": "^13.2.0",
     "dejavu-fonts-ttf": "^2.37.3",

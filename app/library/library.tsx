@@ -12,6 +12,7 @@ type Hit = { paperId: string; snippet: string };
 export function Library({ papers }: { papers: LibraryPaper[] }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [restore, setRestore] = useState(false);
   const [upload, setUpload] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -106,10 +107,19 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
             const form = e.currentTarget;
             const data = new FormData(form);
             void run("Importing paper…", async () => {
+              if (restore) {
+                const files = new FormData();
+                for (const f of data.getAll("revision"))
+                  if (f instanceof File) files.set(f.name, f);
+                const { id } = await requestJson<{ id: string }>("restore", files);
+                dialog.current?.close();
+                router.push("/papers/" + id);
+                return;
+              }
               const value = String(data.get("arxivId")).trim();
               const payload = upload
                 ? data
-                : /^https?:\/\//i.test(value)
+                : /^(?:https?:\/\/|10\.\d{4,9}\/)/i.test(value)
                   ? { url: value }
                   : { arxivId: value };
               const { id } = await requestJson<{ id: string }>("papers", payload);
@@ -139,13 +149,14 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
             </button>
           </div>
           <div className={s.row}>
-            {["Import link", "Upload PDF"].map((x, i) => (
+            {["Import link", "Upload PDF", "Restore index"].map((x, i) => (
               <button
                 type="button"
                 key={x}
-                aria-pressed={upload === !!i}
+                aria-pressed={restore ? i === 2 : upload === !!i}
                 onClick={() => {
-                  setUpload(!!i);
+                  setRestore(i === 2);
+                  setUpload(i === 1);
                   setError("");
                 }}
               >
@@ -153,11 +164,22 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
               </button>
             ))}
           </div>
-          {upload ? (
+          {restore ? (
+            <label>
+              Select manifest.json, blocks.jsonl and claims.json from the same GitHub revision.
+              Restores source text and analysis only.
+              <input type="file" name="revision" multiple required accept=".json,.jsonl" />
+            </label>
+          ) : upload ? (
             <>
               <label>
-                PDF file
-                <input required type="file" name="file" accept=".pdf,application/pdf" />
+                PDF file or saved HTML / XML
+                <input
+                  required
+                  type="file"
+                  name="file"
+                  accept=".pdf,application/pdf,.html,.htm,.xml"
+                />
               </label>
               <label>
                 Title (optional)
@@ -166,7 +188,7 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
             </>
           ) : (
             <label>
-              arXiv ID, Hugging Face paper, PDF or article URL
+              arXiv ID, DOI, Hugging Face paper, PDF or article URL
               <input
                 name="arxivId"
                 required
@@ -174,17 +196,21 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
               />
             </label>
           )}
-          <label>
-            <input name="index" type="checkbox" defaultChecked /> Index for search and AI study
-            tools
-          </label>
-          <small>
-            Built-in indexing runs offline. If you selected remote embeddings, indexing sends text
-            to that provider.
-          </small>
+          {!restore && (
+            <>
+              <label>
+                <input name="index" type="checkbox" defaultChecked /> Index for search and AI study
+                tools
+              </label>
+              <small>
+                Built-in indexing runs offline. If you selected remote embeddings, indexing sends
+                text to that provider.
+              </small>
+            </>
+          )}
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={!!busy}>
-            {busy || "Import paper"}
+            {busy || (restore ? "Restore index" : "Import paper")}
           </button>
         </form>
       </dialog>
@@ -229,8 +255,8 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
           <PaperStack />
           <strong>No papers yet</strong>
           <p>
-            Choose Add paper to upload a PDF or paste a paper or article link. You can read and annotate
-            offline.
+            Choose Add paper to upload a PDF or paste a paper or article link. You can read and
+            annotate offline.
           </p>
           <Link href="/settings">Connect a model for chat and quizzes →</Link>
         </div>

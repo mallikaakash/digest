@@ -111,13 +111,15 @@ it.each([true, false])(
       return Response.json({ sha: "new" });
     };
     const input = {
+      includePdf: true,
       create,
       repository: create ? "digest-papers" : repo.full_name,
       token: "sample-secret",
       reflection: "A finding",
     };
     const preview = await archive(id, input, send);
-    expect(preview.files).toHaveLength(3);
+    expect(preview.files).toHaveLength(8);
+    expect(preview.files.some((f) => f.name.endsWith("/blocks.jsonl"))).toBe(true);
     expect(writes).toEqual([]);
     const confirmed = { ...input, confirmation: preview.confirmation };
     await expect(archive(id, { ...confirmed, reflection: "Changed" }, send)).rejects.toThrow(
@@ -138,6 +140,7 @@ it("limits exports to the personal archive and snapshots only the active compari
   const session = await createMultiPaperSession(ids);
   if (!session.ok) throw Error("session");
   const input = {
+    includePdf: true,
     session: session.sessionId,
     token: "token",
     reflection: "takeaways",

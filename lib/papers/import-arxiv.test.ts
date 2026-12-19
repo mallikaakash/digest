@@ -1,3 +1,4 @@
+import { current } from "@/lib/indexing/source";
 import fs from "node:fs/promises";
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -37,7 +38,7 @@ describe("POST /api/v1/papers (arXiv import)", () => {
     expect(typeof body.error.message).toBe("string");
   });
 
-  it("creates paper, stores PDF, and is idempotent", async () => {
+  it("creates paper, pins a source or stores fallback PDF, and is idempotent", async () => {
     const stale = findPaperByArxivId(TEST_ARXIV_ID);
     if (stale) {
       deletePaperById(stale.id);
@@ -47,13 +48,18 @@ describe("POST /api/v1/papers (arXiv import)", () => {
     const first = await postPaper(TEST_ARXIV_ID);
     expect(first.status).toBe(201);
     const firstBody = (await first.json()) as { id: string };
-    expect(firstBody.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-    );
+    expect(firstBody.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     createdIds.push(firstBody.id);
 
-    const pdfStat = await fs.stat(paperPdfPath(firstBody.id));
-    expect(pdfStat.size).toBeGreaterThan(1024);
+    const source = current(firstBody.id)?.source;
+    if (source) {
+      expect(source.arxiv).toMatch(/^1706\.03762v\d+$/);
+      expect(source.blocks.length).toBeGreaterThan(1);
+      await expect(fs.stat(paperPdfPath(firstBody.id))).rejects.toThrow();
+    } else {
+      const pdfStat = await fs.stat(paperPdfPath(firstBody.id));
+      expect(pdfStat.size).toBeGreaterThan(1024);
+    }
 
     const second = await postPaper(TEST_ARXIV_ID);
     expect(second.status).toBe(200);

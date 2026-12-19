@@ -1,0 +1,55 @@
+.index {
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.index h3 {
+  font-size: 15px;
+  margin: 14px 0 6px;
+}
+.index summary {
+  cursor: pointer;
+  font-weight: 550;
+  padding: 7px 0;
+}
+.finding {
+  margin: 8px 0 14px;
+}
+.finding button,
+.source button {
+  font-size: 12px;
+  padding: 4px 7px;
+  margin: 5px 5px 0 0;
+  max-width: 100%;
+  white-space: normal;
+}
+.source {
+  overflow: auto;
+  flex: 1;
+  padding: 28px max(20px, calc((100% - 72ch) / 2));
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+.source section {
+  padding: 12px;
+  border-left: 2px solid transparent;
+}
+.source section[data-active="true"] {
+  border-color: currentColor;
+  background: #ffffff0a;
+}
+.source section div {
+  white-space: pre-wrap;
+}
+.source small,
+.index small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.source mark {
+  background: #f5db86;
+  color: #181818;
+}

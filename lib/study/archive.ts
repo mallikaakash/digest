@@ -1,3 +1,5 @@
+import { current } from "@/lib/indexing/source";
+import { indexFiles, archiveUrl } from "@/lib/indexing/portable";
 import { getSessionPaperIds } from "@/lib/chat/sessions";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -11,11 +13,16 @@ export class ArchiveError extends Error {}
 function plain(s: string) {
   return s.replace(/[\\`*_{}[\]()<>!#|~]/g, "\\$&").replace(/\s+/g, " ");
 }
-export async function snapshot(id: string, reflection: string, includeChat = true) {
+export async function snapshot(
+  id: string,
+  reflection: string,
+  includeChat = true,
+  includePdf = false,
+) {
   const paper = findPaperById(id);
   const file = await lookupPaperPdfFile(id);
-  if (!paper || file.status !== "ok" || !/^[\w-]+$/.test(id))
-    throw new ArchiveError("A local PDF is required.");
+  const record = current(id);
+  if (!paper || !record || !/^[\w-]+$/.test(id)) throw new ArchiveError("Index the source first.");
   const db = getDb();
   const query = (sql: string) => db.prepare(sql).all(id);
   const notes = (
@@ -38,7 +45,8 @@ export async function snapshot(id: string, reflection: string, includeChat = tru
     "SELECT a.* FROM quiz_questions a JOIN quizzes q ON q.id=a.quiz_id WHERE q.paper_id=?",
   );
   const source =
-    paper.sourceUrl || (paper.arxivId ? "https://arxiv.org/abs/" + paper.arxivId : null);
+    archiveUrl(paper.sourceUrl) ||
+    (paper.arxivId ? "https://arxiv.org/abs/" + paper.arxivId : null);
   const sections = guide(id),
     chat = includeChat ? dialogue(id) : [];
   const study = {
@@ -49,6 +57,7 @@ export async function snapshot(id: string, reflection: string, includeChat = tru
     arxivId: paper.arxivId,
     source,
     reflection,
+    revision: record?.source.revision,
     lastPage: (
       query("SELECT page FROM reading_progress WHERE paper_id=?")[0] as { page: number } | undefined
     )?.page,
@@ -65,7 +74,8 @@ export async function snapshot(id: string, reflection: string, includeChat = tru
   };
   const md = [
     "# " + plain(paper.title),
-    "[Read the PDF](./paper.pdf)",
+    includePdf && file.status === "ok" ? "[Read the PDF](./paper.pdf)" : "",
+    record ? "[Paper index](./revisions/" + record.source.revision + "/guide.md)" : "",
     source ? "Source · <" + source + ">" : "",
     "## What I learned",
     plain(reflection),
@@ -87,27 +97,48 @@ export async function snapshot(id: string, reflection: string, includeChat = tru
         plain(s.detail?.content || s.excerpt.quote) +
         "\n\n" +
         (s.detail?.citations || [s.excerpt])
-          .map((c) => "[p. " + c.page + "](./paper.pdf#page=" + c.page + ")")
+          .map((c) =>
+            !c.page || !includePdf || file.status !== "ok"
+              ? plain(c.section || c.chunkId)
+              : "[p. " + c.page + "](./paper.pdf#page=" + c.page + ")",
+          )
           .join(" · "),
     ),
     "## Study chat",
     ...chat.map((m) =>
       m.role === "user"
         ? "**" + plain(m.content) + "**"
-        : plain(m.content) + " (" + m.citations.map((c) => "p. " + c.page).join(", ") + ")",
+        : plain(m.content) +
+          " (" +
+          m.citations
+            .map((c) => (c.page ? "p. " + c.page : plain(c.section || c.chunkId)))
+            .join(", ") +
+          ")",
     ),
   ]
     .filter(Boolean)
     .join("\n\n");
+  const original = includePdf
+    ? (db
+        .prepare("SELECT bytes FROM source_files WHERE paper_id=? AND revision=?")
+        .get(id, record.source.revision) as { bytes: Buffer } | undefined)
+    : undefined;
   const files = [
+    ...(original
+      ? [{ name: "revisions/" + record.source.revision + "/source.bin", bytes: original.bytes }]
+      : []),
     { name: "README.md", bytes: Buffer.from(md) },
     { name: "study.json", bytes: Buffer.from(JSON.stringify(study, null, 2)) },
-    { name: "paper.pdf", bytes: await readFile(file.absolutePath) },
+    ...(includePdf && file.status === "ok"
+      ? [{ name: "paper.pdf", bytes: await readFile(file.absolutePath) }]
+      : []),
+    ...(record ? indexFiles(record, paper.title, id) : []),
   ];
   return { files, source, title: paper.title };
 }
-async function bundle(id: string, reflection: string, session?: string) {
-  if (!session) return { ...(await snapshot(id, reflection)), folder: "papers/" + id };
+async function bundle(id: string, reflection: string, session?: string, includePdf = false) {
+  if (!session)
+    return { ...(await snapshot(id, reflection, true, includePdf)), folder: "papers/" + id };
   if (typeof session !== "string" || !/^[-\w]+$/.test(session))
     throw new ArchiveError("Invalid session.");
   const ids = await getSessionPaperIds(session);
@@ -118,7 +149,7 @@ async function bundle(id: string, reflection: string, session?: string) {
     .all(session) as { role: string; content: string; citations: string }[];
   const chat = rows.map((r) => ({ ...r, citations: JSON.parse(r.citations) }));
   const papers = await Promise.all(
-    ids.map(async (paperId) => ({ paperId, ...(await snapshot(paperId, "", false)) })),
+    ids.map(async (paperId) => ({ paperId, ...(await snapshot(paperId, "", false, includePdf)) })),
   );
   const sources = papers.map(({ paperId, title, source }) => ({ paperId, title, source }));
   const files = papers.flatMap((p) =>
@@ -142,6 +173,7 @@ export type ArchiveInput = {
   confirmation?: string;
   session?: string;
   repoId?: number;
+  includePdf?: boolean;
 };
 export async function archive(id: string, input: ArchiveInput, send: typeof fetch = fetch) {
   const { repository, token, create, reflection, confirmation } = input;
@@ -152,7 +184,9 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
     typeof create !== "boolean" ||
     typeof reflection !== "string" ||
     reflection.length > 10000 ||
-    (repository !== "digest-papers" && (create || !/^[-\w]+\/digest-papers$/.test(repository)))
+    !/^(?:[-\w]+\/)?[\w.-]{1,100}$/.test(repository) ||
+    /^(?:.*\/)?\.{1,2}$/.test(repository) ||
+    (create && repository.includes("/"))
   )
     throw new ArchiveError("Check the token and repository name.");
   async function api<T>(path: string, body?: object, method = body ? "POST" : "GET"): Promise<T> {
@@ -177,10 +211,10 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
     return res.json();
   }
   type Repo = { id: number; full_name: string; private: boolean; default_branch: string };
-  const target = (await api<{ login: string }>("/user")).login + "/digest-papers";
-  if (repository !== "digest-papers" && repository !== target)
-    throw new ArchiveError("Choose your own digest-papers repository.");
-  const { files, source, folder } = await bundle(id, reflection, input.session);
+  const target = (await api<{ login: string }>("/user")).login + "/" + repository.split("/").pop();
+  if (repository.includes("/") && repository !== target)
+    throw new ArchiveError("Choose your own repository.");
+  const { files, source, folder } = await bundle(id, reflection, input.session, input.includePdf);
   let repo = create
     ? {
         id: 0,
@@ -190,7 +224,7 @@ export async function archive(id: string, input: ArchiveInput, send: typeof fetc
       }
     : await api<Repo>("/repos/" + target);
   if (repo.full_name !== target || (input.repoId !== undefined && repo.id !== input.repoId))
-    throw new ArchiveError("Repository changed. Reconnect to GitHub.");
+    throw new ArchiveError("Destination repository changed. Reconnect to GitHub.");
   const hash = createHash("sha256").update(
     JSON.stringify([folder, repo.id, repo.full_name, repo.private, repo.default_branch]),
   );

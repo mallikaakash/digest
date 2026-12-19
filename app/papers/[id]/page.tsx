@@ -1,3 +1,4 @@
+import { current } from "@/lib/indexing/source";
 import { Archive } from "@/components/reader/archive";
 import { dialogue } from "@/lib/study/guide";
 import Link from "next/link";
@@ -23,6 +24,9 @@ export default async function PaperReaderPage({ params, searchParams }: Props) {
       .all(p.id) as { body: string }[];
     return {
       id: p.id,
+      hasPdf: !!p.filePath,
+      hasSource: !!current(p.id),
+      canFetch: !!p.arxivId,
       title: p.title,
       lastPage: (
         db.prepare("SELECT page FROM reading_progress WHERE paper_id=?").get(p.id) as

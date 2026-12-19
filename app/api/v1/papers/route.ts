@@ -23,6 +23,24 @@ export async function POST(request: Request) {
       return apiError(400, "invalid_multipart", "Could not parse multipart form data");
     }
 
+    const file = formData.get("file");
+    if (file instanceof File && /\.(html?|xml)$/i.test(file.name)) {
+      if (file.size > 4000000)
+        return apiError(413, "article_too_large", "Saved article exceeds 4 MB.");
+      try {
+        const { storeArticle } = await import("@/lib/papers/web");
+        const result = await storeArticle(
+          Buffer.from(await file.arrayBuffer()),
+          new URL("https://saved.invalid/"),
+          file.type,
+          null,
+        );
+        if ("httpStatus" in result) return apiError(result.httpStatus, result.code, result.message);
+        return NextResponse.json({ id: result.paperId }, { status: 201 });
+      } catch {
+        return apiError(422, "invalid_article", "No readable article found. Try a saved PDF.");
+      }
+    }
     const result = await importPaperFromUpload(formData);
     if ("httpStatus" in result) {
       return apiError(result.httpStatus, result.code, result.message);

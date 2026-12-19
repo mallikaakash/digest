@@ -5,6 +5,7 @@ import type { ChatCitation } from "@/lib/chat/types";
 import type { Mark } from "@/lib/annotations";
 import type { IngestStatus } from "@/lib/papers/types";
 import { requestJson } from "@/components/api";
+import { SourceReader } from "./paper-index";
 import { Notebook } from "./notebook";
 import type { Scenes } from "./scenes";
 import { PdfViewer, type Controls } from "./pdf-viewer";
@@ -13,13 +14,25 @@ import { Quiz } from "./quiz";
 import { StudyGoalsPanel } from "./study-goals-panel";
 import s from "./reader-workspace.module.css";
 
-type Paper = { id: string; title: string; status: IngestStatus; lastPage?: number; marks: Mark[] };
+type Paper = {
+  hasPdf: boolean;
+  hasSource: boolean;
+  canFetch: boolean;
+  id: string;
+  title: string;
+  status: IngestStatus;
+  lastPage?: number;
+  marks: Mark[];
+};
 type Props = { initial: string; papers: Paper[]; session?: string; history: ChatMessage[] };
 type Change = { before?: Mark; after?: Mark };
 export function ReaderWorkspace({ initial, papers, session, history }: Props) {
   const router = useRouter();
   const [id, setId] = useState(initial);
   const paper = papers.find((p) => p.id === id)!;
+  const [sourceMode, showSource] = useState(false),
+    [target, focusBlock] = useState<ChatCitation>();
+  const readingSource = paper.hasSource && (sourceMode || !paper.hasPdf);
   const [page, setPage] = useState(session ? 1 : (paper.lastPage ?? 1));
   const previousPage = useRef(page);
   useEffect(() => {
@@ -117,6 +130,9 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
   function jump(c: ChatCitation) {
     if (c.paperId !== id) setScenes({});
     setId(c.paperId);
+    showSource(!c.page);
+    focusBlock(c);
+    if (!c.page || !papers.find((p) => p.id === c.paperId)?.hasPdf) return;
     setPage(c.page || 1);
     if (c.paperId === id) viewer.current?.go(c.page || 1);
     document.getElementById("pdf-viewer-anchor")?.scrollIntoView({ block: "nearest" });
@@ -152,6 +168,8 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
               onChange={(e) => {
                 setScenes({});
                 setId(e.target.value);
+                showSource(false);
+                focusBlock(undefined);
                 setPage(1);
               }}
             >
@@ -161,6 +179,30 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
                 </option>
               ))}
             </select>
+          )}
+          {paper.hasSource && paper.hasPdf && (
+            <button onClick={() => showSource(!sourceMode)}>
+              {readingSource ? "Read PDF" : "Read source"}
+            </button>
+          )}
+          {readingSource && !paper.hasPdf && paper.canFetch && (
+            <button
+              disabled={indexing}
+              onClick={async () => {
+                index(true);
+                try {
+                  await requestJson("papers/" + id + "/index", { action: "pdf" });
+                  showSource(false);
+                  router.refresh();
+                } catch {
+                  setError("Could not download the PDF. Your source is still available.");
+                } finally {
+                  index(false);
+                }
+              }}
+            >
+              Get PDF to annotate
+            </button>
           )}
           {!ready && (
             <button onClick={ingest} disabled={indexing}>
@@ -179,27 +221,31 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
             {error} <button onClick={() => setError("")}>Dismiss</button>
           </div>
         )}
-        <PdfViewer
-          ref={viewer}
-          title={paper.title}
-          scenes={scenes}
-          setScenes={setScenes}
-          ready={ready}
-          key={id}
-          paperId={id}
-          pageNumber={page}
-          go={setPage}
-          marks={marks}
-          edit={edit}
-          undo={() => step(true)}
-          redo={() => step(false)}
-          canUndo={!!undo.current[id]?.length}
-          canRedo={!!redo.current[id]?.length}
-          ask={(text) => {
-            open("Chat");
-            ask({ text });
-          }}
-        />
+        {readingSource ? (
+          <SourceReader hasPdf={paper.hasPdf} key={id} id={id} target={target} />
+        ) : (
+          <PdfViewer
+            ref={viewer}
+            title={paper.title}
+            scenes={scenes}
+            setScenes={setScenes}
+            ready={ready}
+            key={id}
+            paperId={id}
+            pageNumber={page}
+            go={setPage}
+            marks={marks}
+            edit={edit}
+            undo={() => step(true)}
+            redo={() => step(false)}
+            canUndo={!!undo.current[id]?.length}
+            canRedo={!!redo.current[id]?.length}
+            ask={(text) => {
+              open("Chat");
+              ask({ text });
+            }}
+          />
+        )}
       </div>
       <input
         hidden={hidden}
@@ -234,6 +280,7 @@ export function ReaderWorkspace({ initial, papers, session, history }: Props) {
         )}
         <div hidden={tab !== "Chat"} className={s.pane}>
           <PaperChatPanel
+            hasPdf={paper.hasPdf}
             page={page}
             paperId={id}
             onRecall={(m) => viewer.current?.open(m, false)}

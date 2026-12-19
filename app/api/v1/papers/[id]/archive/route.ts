@@ -9,13 +9,19 @@ export async function POST(req: Request, c: { params: Promise<{ id: string }> })
   if (!req.headers.get("content-type")?.includes("application/json"))
     return apiError(400, "invalid_request", "Expected JSON");
   try {
-    const { handle, token, create, reflection, confirmation, session, repository } =
+    const { handle, token, create, includePdf, reflection, confirmation, session, repository } =
       await req.json();
     const access = configured
       ? { ...(await credentials(handle)), create: false }
       : { token, create, repository };
     return Response.json(
-      await archive((await c.params).id, { ...access, reflection, confirmation, session }),
+      await archive((await c.params).id, {
+        ...access,
+        includePdf: includePdf === true,
+        reflection,
+        confirmation,
+        session,
+      }),
     );
   } catch (e) {
     return apiError(

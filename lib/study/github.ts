@@ -55,11 +55,11 @@ async function destination(token: string) {
   }>("/user/installations?per_page=2");
   const app = list.installations[0];
   const problem = new ConnectionError(
-    "Install the Digest GitHub App on your personal account and select only digest-papers with Contents read and write access.",
+    "Install the Digest GitHub App on your personal account and select only digest-papers or one other personal repository with Contents read and write access.",
   );
   if (app?.repository_selection === "all")
     throw new ConnectionError(
-      "GitHub granted All repositories. Open GitHub installation settings and choose Only select repositories → digest-papers.",
+      "GitHub granted All repositories. Open GitHub installation settings and choose Only select repositories → your personal archive.",
     );
   if (
     list.total_count !== 1 ||
@@ -76,7 +76,12 @@ async function destination(token: string) {
     repositories: { id: number; full_name: string }[];
   }>("/user/installations/" + app.id + "/repositories?per_page=2");
   const repo = repos.repositories[0];
-  if (repos.total_count !== 1 || !repo?.id || repo.full_name !== login + "/digest-papers")
+  if (
+    repos.total_count !== 1 ||
+    !repo?.id ||
+    !repo.full_name.startsWith(login + "/") ||
+    !/^[-\w]+\/[\w.-]{1,100}$/.test(repo.full_name)
+  )
     throw problem;
   return { repoId: repo.id, repository: repo.full_name };
 }

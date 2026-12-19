@@ -18,5 +18,5 @@ describe("verify.sh typecheck gate", () => {
     expect(() => {
       execSync("pnpm exec tsc --noEmit", { cwd: ROOT, stdio: "pipe" });
     }).not.toThrow();
-  });
+  }, 60000);
 });

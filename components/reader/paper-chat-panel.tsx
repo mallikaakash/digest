@@ -7,6 +7,7 @@ import type { ChatCitation } from "@/lib/chat/types";
 import { localFetch } from "@/components/api";
 import { Formatted } from "./notebook";
 import { VisualIndex } from "./visual-index";
+import { PaperIndex } from "./paper-index";
 import { StudyGuide } from "./study-guide";
 import styles from "./paper-chat-panel.module.css";
 
@@ -17,6 +18,7 @@ export type ChatMessage = {
 };
 
 type PaperChatPanelProps = {
+  hasPdf: boolean;
   page: number;
   recall?: import("@/lib/annotations").Mark;
   onRecall: (m: import("@/lib/annotations").Mark) => void;
@@ -31,6 +33,7 @@ type PaperChatPanelProps = {
 
 export function PaperChatPanel({
   page,
+  hasPdf,
   recall,
   onRecall,
   paperId,
@@ -142,7 +145,10 @@ export function PaperChatPanel({
         )}
         {enabled && !session && (
           <>
-            <VisualIndex key={paperId} id={paperId} done={() => setRevision((n) => n + 1)} />
+            <PaperIndex key={paperId} id={paperId} jump={onCitationClick} />
+            {hasPdf && (
+              <VisualIndex key={paperId} id={paperId} done={() => setRevision((n) => n + 1)} />
+            )}
             <StudyGuide
               key={revision}
               id={paperId}
@@ -175,7 +181,7 @@ export function PaperChatPanel({
                 <div className={styles.citationRow}>
                   {[
                     ...new Map(
-                      message.citations.map((c) => [c.paperId + ":" + c.page, c]),
+                      message.citations.map((c) => [c.paperId + ":" + (c.page ?? c.chunkId), c]),
                     ).values(),
                   ].map((citation) => (
                     <button
@@ -202,7 +208,7 @@ export function PaperChatPanel({
                           {session
                             ? "Paper " + (papers.findIndex((p) => p.id === c.paperId) + 1) + " · "
                             : ""}
-                          p. {c.page ?? "?"} {c.section}
+                          {c.page ? "p. " + c.page : "Source"} {c.section}
                         </strong>
                         <span>{c.quote}</span>
                       </button>
@@ -244,7 +250,7 @@ export function PaperChatPanel({
           >
             <option value="paper">Paper</option>
             <option value="research">Research</option>
-            <option value="vision">Page {page} · local vision</option>
+            {hasPdf && <option value="vision">Page {page} · local vision</option>}
           </select>
         )}
         <textarea
