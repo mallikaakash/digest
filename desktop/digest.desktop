@@ -3,6 +3,6 @@ Type=Application
 Name=Digest
 Comment=Read and annotate research papers
 Exec=/opt/digest/digest
-Icon=accessories-dictionary
+Icon=org.digest.localreader
 Terminal=true
 Categories=Education;Science;

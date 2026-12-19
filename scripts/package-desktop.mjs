@@ -1,3 +1,4 @@
+import { buildMacIcon, buildWindowsIcon } from "./desktop-icons.mjs";
 import { releasePath } from "./desktop-target.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -120,6 +121,7 @@ fs.writeFileSync(path.join(resources, "THIRD-PARTY-NOTICES.txt"), Array.from(not
 const artifact = releasePath(version, target);
 if (fs.existsSync(artifact)) fs.unlinkSync(artifact);
 if (mac) {
+  await buildMacIcon(stage, resources);
   const bin = path.join(root, "Contents/MacOS/Digest");
   fs.mkdirSync(path.dirname(bin), { recursive: true });
   fs.writeFileSync(
@@ -146,6 +148,7 @@ if (mac) {
     artifact,
   ]);
 } else if (win) {
+  await buildWindowsIcon(root);
   const compiler = path.join(process.env["ProgramFiles(x86)"], "Inno Setup 6", "ISCC.exe");
   run(compiler, [
     "/Qp",
@@ -164,6 +167,7 @@ if (mac) {
     "#!/bin/sh\ncd /opt/digest/runtime || exit 1\nexec ./node launch.mjs\n",
     { mode: 0o755 },
   );
+  copy("app/icon.svg", path.join(deb, "usr/share/icons/hicolor/scalable/apps/org.digest.localreader.svg"));
   copy("desktop/digest.desktop", path.join(deb, "usr/share/applications/digest.desktop"));
   fs.mkdirSync(path.join(deb, "DEBIAN"));
   fs.writeFileSync(

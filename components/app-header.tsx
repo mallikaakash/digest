@@ -1,3 +1,5 @@
+import Image from "next/image";
+import mark from "@/website/assets/mark.svg";
 import Link from "next/link";
 
 export function AppHeader({ current }: { current?: "library" | "settings" }) {
@@ -5,11 +7,7 @@ export function AppHeader({ current }: { current?: "library" | "settings" }) {
     <header className="appHeader">
       <div>
         <Link href="/" className="wordmark">
-          <svg aria-hidden="true" width="32" height="32" viewBox="0 0 36 36">
-            <path fill="#fafafa" d="M2 6 16 11v21L2 26z" />
-            <path fill="#aaa" d="m19 11 15-5v20l-15 6z" />
-            <path fill="#ddd" d="M8 1.5 22 6l-5 2L8 5zM24 2l6 2-5 2-6-2z" />
-          </svg>
+          <Image src={mark} alt="" width={32} height={32} unoptimized />
           Digest
         </Link>
         <nav aria-label="Primary">

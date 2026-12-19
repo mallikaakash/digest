@@ -126,6 +126,6 @@ main:has(> .paperStack)::before, div:has(> .paperStack)::before {
 }
 @media (max-width: 480px) {
   .wordmark { font-size: 1.22rem; gap: 5px; }
-  .wordmark svg { width: 26px; }
+  .wordmark img { width: 26px; height: 26px; }
   .appHeader nav { font-size: .875rem; }
 }

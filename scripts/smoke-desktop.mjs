@@ -23,12 +23,15 @@ if (mac) {
   const payload = path.join(unpacked, "Payload");
   const app = path.join(payload, "Digest.app");
   execFileSync("codesign", ["--verify", app]);
+  assert.equal(fs.readFileSync(path.join(app, "Contents/Resources/Digest.icns")).toString("ascii", 0, 4), "icns");
   runtime = path.join(app, "Contents/Resources/runtime");
 } else if (win) {
   execFileSync(file, ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + root]);
+  assert.equal(fs.readFileSync(path.join(root, "Digest.ico")).readUInt16LE(2), 1);
   runtime = path.join(root, "runtime");
 } else {
   execFileSync("dpkg-deb", ["--extract", file, root]);
+  assert.deepEqual(fs.readFileSync(path.join(root, "usr/share/icons/hicolor/scalable/apps/org.digest.localreader.svg")), fs.readFileSync("app/icon.svg"));
   runtime = path.join(root, "opt/digest/runtime");
   fs.accessSync(path.join(runtime, "../digest"), fs.constants.X_OK);
 }
@@ -61,6 +64,7 @@ async function check(first) {
       };
       assert.equal((await api("health")).sqlite, "ok");
       assert.equal((await fetch(url)).status, 200);
+      assert.equal((await fetch(url.origin + "/icon.svg")).status, 200);
       assert.equal((await fetch(url.origin + "/pdf.worker.min.mjs")).status, 200);
       assert.equal((await fetch(url.origin + "/excalidraw/fonts/Cascadia/CascadiaCode-Regular.woff2")).status, 200);
       assert.equal((await fetch(url.origin + "/article.ttf")).status, 200);
