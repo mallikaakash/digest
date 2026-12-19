@@ -1,3 +1,4 @@
+import { getDb } from "@/db";
 import { NextResponse } from "next/server";
 
 import { rejectUnauthorizedMutation } from "@/lib/auth/instance-secret";
@@ -50,7 +51,13 @@ export async function POST(request: Request, context: RouteContext) {
       (typeof sourcePage !== "number" || !Number.isSafeInteger(sourcePage) || sourcePage < 1)
     )
       return apiError(400, "invalid_page", "Invalid source page");
-    const result = await runSinglePaperChat(id, message, undefined, sourcePage);
+    const result = await runSinglePaperChat(
+      id,
+      message,
+      undefined,
+      sourcePage,
+      (json as { research?: unknown }).research === true,
+    );
     if (!result.ok) {
       if (result.reason === "paper_not_found") {
         return apiError(404, "paper_not_found", "Paper not found");
@@ -61,6 +68,10 @@ export async function POST(request: Request, context: RouteContext) {
       return apiError(400, "invalid_message", "Message must be non-empty");
     }
 
+    if (result.message.citations.length)
+      getDb()
+        .prepare("INSERT INTO paper_dialogue(paper_id,question,answer) VALUES (?,?,?)")
+        .run(id, message, JSON.stringify(result.message));
     return NextResponse.json(result.message);
   } catch (err) {
     if (err instanceof LlmNotConfiguredError) {

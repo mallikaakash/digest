@@ -37,7 +37,32 @@ export async function POST(request: Request) {
     return apiError(400, "invalid_json", "Request body must be JSON");
   }
 
-  if (parseImportBody(body) === null && !("arxivId" in (body as object))) {
+  if (body && typeof body === "object" && "url" in body && typeof body.url === "string") {
+    try {
+      const { importLink } = await import("@/lib/papers/web");
+      const result = await importLink(body.url.trim());
+      if ("httpStatus" in result) return apiError(result.httpStatus, result.code, result.message);
+      return NextResponse.json(
+        { id: result.paperId },
+        { status: result.status === "existing" ? 200 : 201 },
+      );
+    } catch (e) {
+      return apiError(
+        400,
+        "link_import_failed",
+        e instanceof Error &&
+          /^(Only public|Use a public|This |No readable|Article too|Too many|Page exceeds)/.test(
+            e.message,
+          )
+          ? e.message
+          : "Could not import this public link. Try uploading a PDF.",
+      );
+    }
+  }
+  if (
+    parseImportBody(body) === null &&
+    (!body || typeof body !== "object" || !("arxivId" in body))
+  ) {
     return apiError(400, "invalid_json", "Expected JSON object with arxivId");
   }
 

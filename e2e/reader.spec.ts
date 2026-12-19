@@ -33,6 +33,37 @@ test.describe("paper reader", () => {
     const response = await page.goto(`/papers/${id}`);
     expect(response?.status()).toBe(200);
 
+    await expect(page.getByText("Key passages · extracted locally")).toBeVisible();
+    await page.getByText("Ask about the evidence").click();
+    await expect(page.getByTestId("chat-composer-input")).toHaveValue(/main claim/);
+    await page.getByRole("button", { name: "Add to GitHub" }).click();
+    await expect(page.getByLabel("GitHub token")).toHaveAttribute("type", "password");
+    let requests = 0;
+    await page.route(`**/api/v1/papers/${id}/archive`, async (route) => {
+      const data = route.request().postDataJSON();
+      requests++;
+      expect(data.confirmation).toBe(requests === 1 ? undefined : "checked");
+      await route.fulfill({
+        json: {
+          repository: "reader/library",
+          private: true,
+          files: [{ name: "study.json", size: 60 }],
+          confirmation: "checked",
+          url: requests === 2 ? "https://github.com/reader/library" : undefined,
+        },
+      });
+    });
+    await page.getByLabel("Existing repository").fill("reader/library");
+    await page.getByLabel("GitHub token").fill("test-only");
+    await page.getByRole("button", { name: "Preview", exact: true }).click();
+    await expect(page.getByText("Private · reader/library")).toBeVisible();
+    expect(requests).toBe(1);
+    await page.getByRole("button", { name: "Save snapshot" }).click();
+    await expect(page.getByText("Saved to GitHub")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Update GitHub" }).click();
+    await expect(page.getByLabel("GitHub token")).toHaveValue("");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     const fileResponse = await request.get(`/api/v1/papers/${id}/file`);
     expect(fileResponse.status()).toBe(200);
     expect(fileResponse.headers()["content-type"]).toBe("application/pdf");
@@ -42,7 +73,10 @@ test.describe("paper reader", () => {
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
   });
 
-  test("send message shows assistant reply; citation chip click is safe", async ({ page, request }) => {
+  test("send message shows assistant reply; citation chip click is safe", async ({
+    page,
+    request,
+  }) => {
     const title = `Reader chat E2E ${Date.now()}`;
     const bytes = await fs.readFile(FIXTURE_PDF);
 

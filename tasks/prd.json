@@ -450,6 +450,17 @@
       "passes": true,
       "kind": "feature",
       "playbook": "feature"
+    },
+    {
+      "id":"US-028",
+      "title":"Cited study guides, research chat, web imports and private GitHub archives",
+      "description":"Create local reading guides and allow explicit per-paper export.",
+      "acceptanceCriteria":[
+        "Use ipaddr.js for public-address checks, linkedom and @mozilla/readability to extract static articles, and @pdf-lib/fontkit with dejavu-fonts-ttf for searchable PDF text",
+        "Open with cited offline guidance and support a model-generated section guide and bounded research chat",
+        "Preview and confirm a repository snapshot, including optional private repository creation, without persisting tokens"
+      ],
+      "priority":28,"passes":true,"kind":"feature","playbook":"feature"
     }
   ],
   "backlog": [

@@ -7,6 +7,7 @@ import type { IngestStatus, PaperInsert, PaperRecord, PaperSource } from "./type
 type PaperRow = {
   id: string;
   source: PaperSource;
+  source_url: string | null;
   arxiv_id: string | null;
   title: string;
   authors: string | null;
@@ -22,6 +23,7 @@ function mapRow(row: PaperRow): PaperRecord {
   return {
     id: row.id,
     source: row.source,
+    sourceUrl: row.source_url,
     arxivId: row.arxiv_id,
     title: row.title,
     authors: row.authors,
@@ -42,9 +44,8 @@ export function findPaperById(id: string): PaperRecord | null {
 
 export function findPaperByArxivId(arxivId: string): PaperRecord | null {
   const db = getSqliteDb();
-  const row = db
-    .prepare("SELECT * FROM papers WHERE arxiv_id = ?")
-    .get(arxivId) as PaperRow | undefined;
+  const row = db.prepare("SELECT * FROM papers WHERE arxiv_id = ?").get(arxivId) as
+    PaperRow | undefined;
   return row ? mapRow(row) : null;
 }
 
@@ -118,7 +119,8 @@ export function listPapers(): PaperRecord[] {
 
 export function paperExists(id: string): boolean {
   const db = getSqliteDb();
-  const row = db.prepare("SELECT 1 AS ok FROM papers WHERE id = ?").get(id) as { ok: number } | undefined;
+  const row = db.prepare("SELECT 1 AS ok FROM papers WHERE id = ?").get(id) as
+    { ok: number } | undefined;
   return Boolean(row);
 }
 

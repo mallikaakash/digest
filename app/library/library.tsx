@@ -47,7 +47,9 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
       clearTimeout(timer);
     };
   }, [q, papers]);
-  const direct = papers.filter((p) => (p.title + " " + (p.arxivId || "")).toLowerCase().includes(q));
+  const direct = papers.filter((p) =>
+    (p.title + " " + (p.arxivId || "")).toLowerCase().includes(q),
+  );
   const visible = [
     ...new Set([...direct, ...hits.flatMap((h) => papers.filter((p) => p.id === h.paperId))]),
   ];
@@ -104,20 +106,21 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
             const form = e.currentTarget;
             const data = new FormData(form);
             void run("Importing paper…", async () => {
+              const value = String(data.get("arxivId")).trim();
               const payload = upload
                 ? data
-                : {
-                    arxivId: String(data.get("arxivId"))
-                      .trim()
-                      .replace(/^https?:\/\/arxiv.org\/pdf\//, "")
-                      .replace(/\.pdf$/, ""),
-                  };
+                : /^https?:\/\//i.test(value)
+                  ? { url: value }
+                  : { arxivId: value };
               const { id } = await requestJson<{ id: string }>("papers", payload);
               dialog.current?.close();
               form.reset();
               setQuery("");
               router.refresh();
-              if (data.has("index") && !papers.some((p) => p.id === id && p.ingestStatus === "ready"))
+              if (
+                data.has("index") &&
+                !papers.some((p) => p.id === id && p.ingestStatus === "ready")
+              )
                 await ingest(id);
             });
           }}
@@ -136,7 +139,7 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
             </button>
           </div>
           <div className={s.row}>
-            {["arXiv", "Upload PDF"].map((x, i) => (
+            {["Import link", "Upload PDF"].map((x, i) => (
               <button
                 type="button"
                 key={x}
@@ -163,16 +166,21 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
             </>
           ) : (
             <label>
-              arXiv ID or link
-              <input name="arxivId" required placeholder="1706.03762" />
+              arXiv ID, Hugging Face paper, PDF or article URL
+              <input
+                name="arxivId"
+                required
+                placeholder="https://huggingface.co/papers/1706.03762"
+              />
             </label>
           )}
           <label>
-            <input name="index" type="checkbox" defaultChecked /> Index for search and AI study tools
+            <input name="index" type="checkbox" defaultChecked /> Index for search and AI study
+            tools
           </label>
           <small>
-            Built-in indexing runs offline. If you selected remote embeddings, indexing sends text to
-            that provider.
+            Built-in indexing runs offline. If you selected remote embeddings, indexing sends text
+            to that provider.
           </small>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={!!busy}>
@@ -220,7 +228,10 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
         <div className={s.empty}>
           <PaperStack />
           <strong>No papers yet</strong>
-          <p>Choose Add paper to upload a PDF or paste an arXiv link. You can read and annotate offline.</p>
+          <p>
+            Choose Add paper to upload a PDF or paste a paper or article link. You can read and annotate
+            offline.
+          </p>
           <Link href="/settings">Connect a model for chat and quizzes →</Link>
         </div>
       ) : !visible.length && !searchStatus ? (
@@ -234,9 +245,13 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
               type="checkbox"
               aria-label={"Compare " + p.title}
               checked={selected.includes(p.id)}
-              disabled={p.ingestStatus !== "ready" || (!selected.includes(p.id) && selected.length >= 3)}
+              disabled={
+                p.ingestStatus !== "ready" || (!selected.includes(p.id) && selected.length >= 3)
+              }
               onChange={(e) =>
-                select(e.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id))
+                select(
+                  e.target.checked ? [...selected, p.id] : selected.filter((id) => id !== p.id),
+                )
               }
             />
             <Link href={"/papers/" + p.id}>
@@ -244,7 +259,12 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
                 {p.title}
               </h2>
               <small>
-                {p.arxivId ? "arXiv · " + p.arxivId : "PDF upload"} ·{" "}
+                {p.sourceUrl
+                  ? new URL(p.sourceUrl).hostname
+                  : p.arxivId
+                    ? "arXiv · " + p.arxivId
+                    : "PDF upload"}{" "}
+                ·{" "}
                 {p.updatedAt.toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" })}
               </small>
               {snippet && <p>{snippet}</p>}
@@ -255,7 +275,10 @@ export function Library({ papers }: { papers: LibraryPaper[] }) {
                 Reindex
               </button>
             ) : (
-              <button disabled={!!busy} onClick={() => void run("Indexing paper…", () => ingest(p.id))}>
+              <button
+                disabled={!!busy}
+                onClick={() => void run("Indexing paper…", () => ingest(p.id))}
+              >
                 {p.ingestStatus === "pending" ? "Index paper" : "Retry indexing"}
               </button>
             )}

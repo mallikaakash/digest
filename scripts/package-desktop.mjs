@@ -33,6 +33,7 @@ for (const item of ["server.js", "package.json", "node_modules", ".next"])
   copy(".next/standalone/" + item, path.join(runtime, item));
 copy(".next/static", path.join(runtime, ".next/static"));
 copy("public/pdf.worker.min.mjs", path.join(runtime, "public/pdf.worker.min.mjs"));
+copy("public/article.ttf", path.join(runtime, "public/article.ttf"));
 copy("public/excalidraw", path.join(runtime, "public/excalidraw"));
 copy("lib/db/sqlite/migrations", path.join(runtime, "lib/db/sqlite/migrations"));
 copy("desktop/launch.mjs", path.join(runtime, "launch.mjs"));
@@ -97,6 +98,11 @@ for (const pkg of [
   "rehype-katex",
   "pdf-lib",
   "lucide-react",
+  "dejavu-fonts-ttf",
+  "@pdf-lib/fontkit",
+  "linkedom",
+  "@mozilla/readability",
+  "ipaddr.js",
   "pdfjs-dist",
   "unpdf",
   "react",
@@ -128,26 +134,50 @@ if (mac) {
     bin,
   ]);
   run("codesign", ["--force", "--sign", "-", root]);
-  run("pkgbuild", ["--component", root, "--install-location", "/Applications",
-    "--identifier", "org.digest.localreader", "--version", version, artifact]);
+  run("pkgbuild", [
+    "--component",
+    root,
+    "--install-location",
+    "/Applications",
+    "--identifier",
+    "org.digest.localreader",
+    "--version",
+    version,
+    artifact,
+  ]);
 } else if (win) {
   const compiler = path.join(process.env["ProgramFiles(x86)"], "Inno Setup 6", "ISCC.exe");
-  run(compiler, ["/Qp", "/DVersion=" + version, "/DDist=" + dist, "/DRoot=" + root, "desktop/windows.iss"]);
+  run(compiler, [
+    "/Qp",
+    "/DVersion=" + version,
+    "/DDist=" + dist,
+    "/DRoot=" + root,
+    "desktop/windows.iss",
+  ]);
 } else {
   const deb = path.join(stage, "deb");
   const app = path.join(deb, "opt/digest");
   fs.mkdirSync(path.dirname(app), { recursive: true });
   fs.renameSync(root, app);
-  fs.writeFileSync(path.join(app, "digest"),
-    '#!/bin/sh\ncd /opt/digest/runtime || exit 1\nexec ./node launch.mjs\n', { mode: 0o755 });
+  fs.writeFileSync(
+    path.join(app, "digest"),
+    "#!/bin/sh\ncd /opt/digest/runtime || exit 1\nexec ./node launch.mjs\n",
+    { mode: 0o755 },
+  );
   copy("desktop/digest.desktop", path.join(deb, "usr/share/applications/digest.desktop"));
   fs.mkdirSync(path.join(deb, "DEBIAN"));
-  fs.writeFileSync(path.join(deb, "DEBIAN/control"), [
-    "Package: digest-paper-reader", "Version: " + version, "Architecture: amd64",
-    "Maintainer: Digest contributors <mallikaakash@users.noreply.github.com>",
-    "Depends: libc6 (>= 2.35), libstdc++6, libgcc-s1, xdg-utils",
-    "Description: Local PDF reader and research library", "",
-  ].join("\n"));
+  fs.writeFileSync(
+    path.join(deb, "DEBIAN/control"),
+    [
+      "Package: digest-paper-reader",
+      "Version: " + version,
+      "Architecture: amd64",
+      "Maintainer: Digest contributors <mallikaakash@users.noreply.github.com>",
+      "Depends: libc6 (>= 2.35), libstdc++6, libgcc-s1, xdg-utils",
+      "Description: Local PDF reader and research library",
+      "",
+    ].join("\n"),
+  );
   run("dpkg-deb", ["--root-owner-group", "-Zgzip", "--build", deb, artifact]);
 }
 const hash = createHash("sha256").update(fs.readFileSync(artifact)).digest("hex");

@@ -27,10 +27,23 @@ Digest opens your library in your default browser. The app runs on your computer
 
 ## Your first paper
 
-1. Open **Library → Add paper**. Upload a PDF or paste an arXiv link. Leave indexing on to search the text later.
+1. Open **Library → Add paper**. Upload a PDF or paste an arXiv, Hugging Face, PDF or article link. Leave indexing on to search the text later.
 2. Open the paper and select a passage. Highlight it, add a comment, or bookmark the page. Use **Canvas** to sketch a diagram beside the text.
 3. Open **Notes** to return to a saved passage or edit an annotation. Your original PDF stays unchanged.
 4. Search the library by title, arXiv ID, or words from an indexed passage. Image-only scans need OCR before you can select or search their text.
+
+## Study guides and web imports
+
+
+- **Import link** accepts arXiv IDs, Hugging Face paper links, direct PDF links and public web articles. Digest saves a searchable text PDF for an article and keeps the source URL. Images, interactive content and original layout may be missing. For pages behind sign-in, unsupported scripts or complex layouts, print to PDF in your browser and upload the file.
+- **Study guide** opens in Chat after indexing. It highlights key passages locally and links back to their pages. Reindex older papers to detect headings. Sections without clear headings use page numbers. Choose **Explain section** or explain all remaining sections to send selected extracts to your configured model. Check each explanation against the cited text.
+- **Research** asks the model to plan up to three extra searches within the current paper before answering. Recent exchanges provide context for follow-ups. Paper chat and detailed explanations are saved locally.
+
+### Keep a GitHub archive
+
+Open **Add to GitHub** in a paper. Enter an initialized repository as `owner/name`, or choose to create a private repository on your account. Use a fine-grained token with Contents write permission. Creating a repository also needs Administration write permission and access to the new repository. Digest clears the token when the dialog closes.
+
+Add your takeaway, then preview the destination and files. Check the visibility, sharing rights and any sensitive source links before confirming. Each save updates `papers/<paper-id>/` with the PDF, a readable README and a JSON snapshot of the guide, notes, page drawings, paper chat, goals and quiz history. Shared canvases, comparisons and unsaved drafts stay out of the archive. Git retains previous versions. Saves are manual and one-way. Your working library stays on your computer.
 
 ## Annotate and draw in the new reader
 

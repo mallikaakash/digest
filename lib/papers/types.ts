@@ -3,6 +3,7 @@ export type PaperSource = "arxiv" | "upload";
 export type IngestStatus = "pending" | "processing" | "ready" | "failed";
 
 export type PaperRecord = {
+  sourceUrl?: string | null;
   id: string;
   source: PaperSource;
   arxivId: string | null;

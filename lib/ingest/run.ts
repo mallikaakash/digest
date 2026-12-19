@@ -10,7 +10,8 @@ import { resolvePaperPdfAbsolutePath } from "@/lib/storage/papers";
 
 const EMBED_BATCH_SIZE = 32;
 
-export type IngestResult = { status: "ready"; chunkCount: number } | { status: "failed"; error: string };
+export type IngestResult =
+  { status: "ready"; chunkCount: number } | { status: "failed"; error: string };
 
 async function embedInBatches(texts: string[]): Promise<number[][]> {
   const provider = await getEmbeddingProvider();
@@ -52,6 +53,7 @@ export async function runPaperIngest(paperId: string): Promise<IngestResult> {
 
     getDb().transaction(() => {
       deleteChunksForPaper(paperId);
+      getDb().prepare("DELETE FROM study_guides WHERE paper_id=?").run(paperId);
       insertChunks(
         drafts.map((draft, index) => ({
           paperId,

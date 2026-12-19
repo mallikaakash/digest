@@ -63,6 +63,7 @@ async function check(first) {
       assert.equal((await fetch(url)).status, 200);
       assert.equal((await fetch(url.origin + "/pdf.worker.min.mjs")).status, 200);
       assert.equal((await fetch(url.origin + "/excalidraw/fonts/Cascadia/CascadiaCode-Regular.woff2")).status, 200);
+      assert.equal((await fetch(url.origin + "/article.ttf")).status, 200);
       assert.deepEqual(await api("canvases?scope=library"), {});
       if (first) {
         const settings = await api("settings");
@@ -76,6 +77,9 @@ async function check(first) {
         );
         const { id } = await api("papers", { method: "POST", body: form });
         assert.equal((await api("papers/" + id + "/ingest", { method: "POST" })).status, "ready");
+        const guide = await api("papers/" + id + "/guide");
+        assert.match(guide[0].excerpt.quote, /fixture/i);
+        assert.equal(guide[0].excerpt.paperId, id);
       }
       const hits = await api("search?q=fixture");
       assert.match(hits.results[0].snippet, /fixture/);

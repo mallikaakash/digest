@@ -5,6 +5,7 @@ import { FormEvent, useState, useEffect, useRef } from "react";
 import type { ChatCitation } from "@/lib/chat/types";
 
 import { localFetch } from "@/components/api";
+import { StudyGuide } from "./study-guide";
 import styles from "./paper-chat-panel.module.css";
 
 export type ChatMessage = {
@@ -33,6 +34,7 @@ export function PaperChatPanel({
   history,
 }: PaperChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(history);
+  const [research, setResearch] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function PaperChatPanel({
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ message: text }),
+          body: JSON.stringify({ message: text, research }),
         },
       );
       const body = (await response.json()) as {
@@ -111,14 +113,27 @@ export function PaperChatPanel({
       </header>
 
       <div ref={log} className={styles.messages} data-testid="chat-message-list">
-        {messages.length === 0 ? (
+        {enabled && !session && (
+          <StudyGuide
+            id={paperId}
+            expanded={!messages.length}
+            jump={onCitationClick}
+            ask={(q) => {
+              setDraft(q);
+              input.current?.focus();
+            }}
+          />
+        )}
+        {messages.length === 0 && session ? (
           <p className={styles.empty}>Ask a question about methods, claims, or definitions.</p>
         ) : (
           messages.map((message, index) => (
             <article
               key={`${message.role}-${index}`}
               className={message.role === "user" ? styles.userMessage : styles.assistantMessage}
-              data-testid={message.role === "assistant" ? "chat-message-assistant" : "chat-message-user"}
+              data-testid={
+                message.role === "assistant" ? "chat-message-assistant" : "chat-message-user"
+              }
             >
               <p className={styles.messageBody}>{message.content}</p>
               {message.citations && message.citations.length > 0 ? (
@@ -137,7 +152,8 @@ export function PaperChatPanel({
                           Paper {papers.findIndex((p) => p.id === citation.paperId) + 1} ·{" "}
                         </strong>
                       )}
-                      {citation.page ? `p.${citation.page}` : "cite"} · {citation.quote.slice(0, 72)}
+                      {citation.page ? `p.${citation.page}` : "cite"} ·{" "}
+                      {citation.quote.slice(0, 72)}
                     </button>
                   ))}
                 </div>
@@ -147,7 +163,11 @@ export function PaperChatPanel({
         )}
       </div>
 
-      {sending && <p role="status">Reading passages…</p>}
+      {sending && (
+        <p role="status">
+          {research ? "Checking related passages and limitations…" : "Reading passages…"}
+        </p>
+      )}
       {error ? (
         <p className={styles.error} role="alert">
           {error}
@@ -155,6 +175,17 @@ export function PaperChatPanel({
       ) : null}
 
       <form className={styles.composer} onSubmit={sendMessage}>
+        {!session && (
+          <label className={styles.research}>
+            <input
+              type="checkbox"
+              checked={research}
+              disabled={sending}
+              onChange={(e) => setResearch(e.target.checked)}
+            />{" "}
+            Research · up to 3 extra searches
+          </label>
+        )}
         <textarea
           ref={input}
           aria-label="Ask a question"

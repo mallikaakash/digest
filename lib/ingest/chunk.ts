@@ -6,22 +6,37 @@ export type ChunkDraft = {
 
 const TARGET_CHUNK_CHARS = 3_200;
 
-export function chunkPageTexts(pages: Array<{ page: number; text: string }>): ChunkDraft[] {
+export function chunkPageTexts(
+  pages: Array<{ page: number; text: string; headings?: string[] }>,
+): ChunkDraft[] {
   const drafts: ChunkDraft[] = [];
 
+  let section: string | null = null;
   for (const page of pages) {
-    const normalized = page.text.replace(/\s+/g, " ").trim();
-    if (!normalized) {
-      continue;
+    const headings = new Set(page.headings);
+    let buffer = "";
+    function flush() {
+      const text = buffer.trim();
+      for (let i = 0; i < text.length; i += TARGET_CHUNK_CHARS)
+        drafts.push({ content: text.slice(i, i + TARGET_CHUNK_CHARS), page: page.page, section });
+      buffer = "";
     }
-
-    for (let offset = 0; offset < normalized.length; offset += TARGET_CHUNK_CHARS) {
-      drafts.push({
-        content: normalized.slice(offset, offset + TARGET_CHUNK_CHARS),
-        page: page.page,
-        section: null,
-      });
+    for (const raw of page.text.split(/\r?\n/)) {
+      const line = raw.replace(/\s+/g, " ").trim();
+      if (!line) continue;
+      if (
+        headings.has(line) ||
+        /^(abstract|introduction|background|related work|materials and methods|methods?|methodology|experiments?|evaluation|results(?: and discussion)?|discussion|limitations|conclusions?|future work|references|acknowledgements?|appendix(?: [A-Z])?)[:.]?$/i.test(
+          line,
+        ) ||
+        /^\d{1,2}(?:\.\d+)*\.?\s+\p{Lu}[^.!?]{2,84}$/u.test(line)
+      ) {
+        flush();
+        section = line;
+      }
+      buffer += line + " ";
     }
+    flush();
   }
 
   return drafts;

@@ -1,3 +1,5 @@
+import { Archive } from "@/components/reader/archive";
+import { dialogue } from "@/lib/study/guide";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReaderWorkspace } from "@/components/reader/reader-workspace";
@@ -32,7 +34,9 @@ export default async function PaperReaderPage({ params, searchParams }: Props) {
         .prepare("SELECT role,content,citations FROM messages WHERE thread_id=? ORDER BY rowid")
         .all(session) as { role: "user" | "assistant"; content: string; citations: string }[])
     : [];
-  const history = rows.map((r) => ({ ...r, citations: JSON.parse(r.citations) as ChatCitation[] }));
+  const history = !session
+    ? dialogue(id)
+    : rows.map((r) => ({ ...r, citations: JSON.parse(r.citations) as ChatCitation[] }));
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
@@ -40,6 +44,16 @@ export default async function PaperReaderPage({ params, searchParams }: Props) {
           ← Library
         </Link>
         <h1 className={styles.title}>{session ? "Compare papers" : papers[0].title}</h1>
+        {!session && (
+          <Archive
+            id={id}
+            previous={
+              db
+                .prepare("SELECT repository,url,reflection FROM paper_archives WHERE paper_id=?")
+                .get(id) as { repository: string; url: string; reflection: string } | undefined
+            }
+          />
+        )}
         <Link href="/settings">Settings</Link>
       </header>
       <main className={styles.main}>

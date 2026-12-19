@@ -15,3 +15,7 @@ fs.mkdirSync(targetDir, { recursive: true });
 fs.copyFileSync(source, target);
 const fonts = path.join(root, "node_modules/@excalidraw/excalidraw/dist/prod/fonts");
 fs.cpSync(fonts, path.join(targetDir, "excalidraw/fonts"), { recursive: true });
+fs.copyFileSync(
+  path.join(root, "node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf"),
+  path.join(targetDir, "article.ttf"),
+);
