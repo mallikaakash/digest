@@ -14,7 +14,7 @@ pnpm package:desktop
 node scripts/smoke-desktop.mjs
 ```
 
-The smoke check installs the Windows EXE silently or extracts the PKG or DEB and launches its bundled runtime with a disposable profile. It checks the bundled drawing fonts, canvas storage, offline PDF indexing, search and a second start. Use the hoisted dependency layout above for packaging so Next.js standalone output contains no dangling pnpm links. Also check the graphical launcher on a clean machine. Build and test each target on its own OS. The desktop workflow creates candidate artifacts on manual runs and version tags. It does not publish them.
+The smoke check installs the Windows EXE silently or extracts the PKG or DEB and launches its bundled runtime with a disposable profile. It checks the bundled drawing fonts, canvas storage, offline PDF indexing, search and a second start. Use the hoisted dependency layout above for packaging so Next.js standalone output contains no dangling pnpm links. Also check the graphical launcher on a clean machine. Build and test each target on its own OS. The desktop workflow creates candidate artifacts on manual runs and version tags. Publication is a separate manual workflow.
 
 | Target | Launcher | User data |
 | --- | --- | --- |
@@ -35,3 +35,9 @@ After signing and testing, regenerate checksums and the JSON metadata for the fi
 ```
 
 The JSON includes version, target, filename, bytes and sha256. Keep prior releases available for rollback. Publish source for each corresponding version under Apache 2.0.
+
+## Publish a verified tag
+
+Push the version tag with the same version as package.json. Wait for all four jobs in the desktop workflow to pass. Add the release notes to `docs/releases/v<version>.md` on main. Run **Publish verified desktop release** on main with the numeric ID of that successful tag run. It checks the tag, native smoke tests, installer metadata and SHA-256 files, then publishes a GitHub release including the tagged source ZIP.
+
+Run `node scripts/build-website.mjs --github` to build the public site with direct release links. This checks GitHub’s asset digests against the matching checksum files and requires all five downloads. Deploy only `website/dist`. Omit the flag for self-contained hosting with local installer files.

@@ -9,7 +9,7 @@
   <a href="#your-first-paper">Get started</a>
 </p>
 
-![Digest reader with a highlighted passage and a sample answer in the chat panel](website/assets/read.png)
+![An illustrated paper with a diagram in the margin and a searchable notebook](website/assets/drawing.png)
 
 ## Install Digest
 
@@ -34,7 +34,7 @@ Digest opens your library in your default browser. The app runs on your computer
 
 ## Annotate and draw in the new reader
 
-The 0.2 reader is available from source. Earlier desktop downloads use the original drawing toolbar.
+Digest 0.2 includes Excalidraw for page drawings and a research canvas shared across your local library.
 
 - Drag across text and release to highlight, underline, strike through, copy, comment or ask a question. Click the passage again to change its colour. Click a comment pin to edit or resolve it.
 - Press **N** and click to place a sticky note. Drag it to move it. Open **Notes** to search, filter, preview equations and Markdown, jump back to a passage or export your notes.

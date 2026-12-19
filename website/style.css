@@ -215,3 +215,6 @@ h1{letter-spacing:-.044em;word-spacing:.02em}h1 em{letter-spacing:-.048em}
   .footer-links a { padding:3px 0 }
   .footer-base { gap:1em; font-size:.79rem }
 }
+
+.showcase .steps { flex-wrap:wrap; row-gap:5px }
+@media(max-width:800px){.showcase .steps button{padding:8px 10px}}

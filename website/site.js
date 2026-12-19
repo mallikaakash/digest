@@ -1,11 +1,14 @@
 const get=id=>document.getElementById(id);
 const tour=[
- ["Import","import","Bring your papers together.","Upload a PDF or paste an arXiv link. Digest indexes the text locally so you can search your library offline."],
- ["Ask","read","Ask questions as you read.","Highlight a passage and ask about it. Follow a citation back to the page to check the answer."],
- ["Annotate","notes","Make space for your ideas.","Open the canvas beside a page to draw arrows and diagrams. Save highlights, comments and sketches with the paper."],
+ ["Import","import","Start with a PDF or arXiv link.","Import a paper and search its text offline. Your library, annotations and sketches stay on your computer."],
+ ["Annotate","notes","Keep the thought with the passage.","Select text to highlight, underline or add a comment. Search the notebook and jump straight back to the passage."],
+ ["Draw","sketch","Draw directly on the paper.","Use Excalidraw to circle a figure, connect ideas with arrows or add a text box. Select a drawing to move, resize or edit it."],
+ ["Notebook","drawing","Give your notes some room.","Expand the margin for diagrams. Write notes with Markdown and equations, then export a Markdown notebook or an annotated PDF."],
+ ["Research canvas","board","Connect ideas across papers.","Clip a figure or send a passage to a shared canvas. Arrange the pieces, sketch connections and follow a source link back to its page."],
+ ["Ask","read","Ask questions as you read.","Connect a model to ask about one passage or several papers. Follow a citation to check the answer against the original page."],
  ["Quiz","quiz","Test what stuck.","Generate questions from the paper, submit your answers and revisit the source for anything you missed."]
 ];
-let index = 1;
+let index = 3;
 const viewer = get("viewer");
 const reduceTurns = matchMedia("(prefers-reduced-motion: reduce)");
 const buttons = tour.map(([name], i) => {
@@ -187,7 +190,7 @@ function selectOS(os){
  }
  info.innerHTML="<h3>"+label+"</h3><p>"+note+"</p>";
  if(!release){info.insertAdjacentHTML("beforeend",'<a class="textlink" href="https://github.com/mallikaakash/digest">Get source on GitHub ↗</a>');return}
- const link=document.createElement("a");link.className="btn primary";link.href="downloads/"+release.filename;link.download=release.filename;
+ const link=document.createElement("a");link.className="btn primary";link.href=release.url||"downloads/"+release.filename;link.download=release.filename;
  link.innerHTML='<svg><use href="#download"/></svg>Download '+(source?"source":(mac?"macOS":osNames[os]))+" · "+(release.bytes/1048576).toFixed(1)+" MB";
  info.append(link);
  if(release.parts){
@@ -209,7 +212,7 @@ function selectOS(os){
  };
  }
  const checks=document.createElement("div");checks.className="checks";
- checks.innerHTML='<small>v'+release.version+' · '+release.filename.split(".").pop().toUpperCase()+'</small><a href="downloads/'+release.filename+'.sha256" download>SHA-256</a><a href="#start">Setup instructions ↓</a>';
+ checks.innerHTML='<small>v'+release.version+' · '+release.filename.split(".").pop().toUpperCase()+'</small><a href="'+(release.url||"downloads/"+release.filename)+'.sha256" download>SHA-256</a><a href="#start">Setup instructions ↓</a>';
  info.append(checks);
  checks.lastElementChild.onclick=()=>activateStep(0);
 }

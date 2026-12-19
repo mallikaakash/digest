@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Digest — Read, annotate, and search research papers offline</title>
-<meta name="description" content="Read PDFs, draw in the margins, and search your library offline. Connect a model for cited answers across papers and quizzes on macOS, Windows, and Linux.">
+<meta name="description" content="Read PDFs, sketch with Excalidraw, and collect linked excerpts on a research canvas. Connect a model for cited answers across papers and quizzes on macOS, Windows, and Linux.">
 <meta name="theme-color" content="#090909"><link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="canonical" href="https://digest-paper-reader.vercel.app/">
 <meta property="og:type" content="website">
@@ -32,9 +32,9 @@
 <section class="hero">
 <canvas id="papers" aria-hidden="true"></canvas>
 <div class="intro wrap">
-<a class="badge" href="#downloads"><span>v0.1.1</span> Desktop preview <svg><use href="#right"/></svg></a>
+<a class="badge" href="#downloads"><span>v0.2.0</span> Desktop preview <svg><use href="#right"/></svg></a>
 <h1>Read papers.<br><em>Think deeper.</em></h1>
-<p>Highlight passages, sketch in the margins, and ask questions with page citations. Your library stays on your computer.</p>
+<p>Draw on papers with Excalidraw, collect passages on a research canvas, and ask questions with page citations.</p>
 <div class="actions"><a href="#downloads" class="btn primary"><svg><use href="#download"/></svg>Download Digest</a><button class="btn" id="watch"><svg><use href="#pages"/></svg>See how it works</button></div>
 <div class="meta">Free and open source <i></i> No account required</div>
 </div>
@@ -46,11 +46,11 @@
 <span id="page-count"></span>
 <button id="page-forward" aria-label="Next feature"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
 </div><button aria-label="Expand walkthrough" id="expand"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
-<div class="page-window"><button id="open-shot" aria-label="Open the full-size example"><img id="shot" src="assets/read.png" width="1240" height="832" alt="Digest reader showing a highlighted sentence alongside a question and a page citation"></button></div>
+<div class="page-window"><button id="open-shot" aria-label="Open the full-size example"><img id="shot" src="assets/drawing.png" width="1240" height="832" alt="Digest reader showing a diagram in the margin and a searchable notebook"></button></div>
 </div></div>
 <div id="steps" class="steps" role="group" aria-label="Product walkthrough"></div>
-<div class="caption" aria-live="polite"><h2 id="feature">Ask questions as you read.</h2><p id="detail">Check the answer against the page it came from. Click a citation to return to the source.</p></div>
-<small>Illustrated walkthrough with sample AI responses</small>
+<div class="caption" aria-live="polite"><h2 id="feature">Give your notes some room.</h2><p id="detail">Expand the margin for diagrams. Write notes with Markdown and equations, then export a Markdown notebook or an annotated PDF.</p></div>
+<small>Screenshots from Digest 0.2.0 with sample chat and quiz content</small>
 </div>
 </section>
 <section class="section wrap" id="downloads">
@@ -104,7 +104,7 @@
 <ol class="guide-steps">
 <li><h3><button type="button" aria-controls="instruction-0" aria-expanded="true">Open Digest</button></h3><div id="instruction-0" class="instruction"><div><p id="install">Extract the download and launch Digest. Your browser opens the app on your computer.</p><a class="guide-link" href="#downloads"><span id="guide-os"></span> · Change platform ↗</a></div></div></li>
 <li><h3><button type="button" aria-controls="instruction-1" aria-expanded="true">Add a paper</button></h3><div id="instruction-1" class="instruction"><div><p>In the library, select <b>Add paper</b> to upload a PDF or paste an arXiv link. Leave indexing on for search.</p><details><summary>What works offline?</summary><p>Import PDFs from your computer, read, highlight, draw and save notes. Digest indexes selectable text locally and finds passages with matching words across papers. Scanned pages need OCR first. Downloading from arXiv needs internet. Chat and quizzes need a model, which can run locally.</p></details></div></div></li>
-<li><h3><button type="button" aria-controls="instruction-2" aria-expanded="true">Make the page your own</button></h3><div id="instruction-2" class="instruction"><div><p>Select text to highlight or comment. Turn on <b>Canvas</b> to draw alongside the paper. Your notes stay in your local library.</p></div></div></li>
+<li><h3><button type="button" aria-controls="instruction-2" aria-expanded="true">Make the page your own</button></h3><div id="instruction-2" class="instruction"><div><p>Select text to highlight or comment. Choose <b>Draw</b> to sketch on the paper, or <b>Canvas</b> for a wider margin. Choose <b>Done</b> to keep reading. Click a drawing to edit it.</p><details><summary>How do I connect papers?</summary><p>Choose <b>Clip figure</b> and drag over a diagram, or select a passage and choose <b>More actions → Send to research canvas</b>. Open the same canvas from any paper in your library.</p></details></div></div></li>
 <li><h3><button type="button" aria-controls="instruction-3" aria-expanded="true">Connect AI if you like</button></h3><div id="instruction-3" class="instruction"><div><p>In <b>Settings</b>, choose OpenAI, OpenRouter, Anthropic, Ollama, LM Studio or a compatible endpoint. Enter your model and key if needed, then choose <b>Save and test</b>.</p><details id="privacy"><summary>What leaves my computer?</summary><p>Built-in search and annotations work offline. arXiv imports contact arXiv. A hosted chat model receives questions and relevant passages. Remote embeddings receive paper text and search queries. Provider fees may apply. Digest stores saved keys in a local, unencrypted file.</p></details></div></div></li>
 </ol></section>
 </main>
