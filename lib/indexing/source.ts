@@ -8,6 +8,7 @@ export type Draft = ChunkDraft & {
   kind?: string;
   fragment?: string;
   rect?: number[];
+  figure?: string;
 };
 export type Block = Draft & { id: string; labels: string[]; references: string[] };
 export type Source = {
@@ -20,6 +21,7 @@ export type Source = {
   gaps: string[];
   hash: string;
   revision: string;
+  articleVersion?: number;
   parser: number;
   captured: string;
   blocks: Block[];

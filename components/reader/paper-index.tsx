@@ -234,6 +234,21 @@ export function SourceReader({
                   <section key={b.id} id={"block-" + b.id} data-active={target?.chunkId === b.id}>
                     {b.section !== data.source.blocks[i - 1]?.section && <h2>{b.section}</h2>}
                     <small>{b.location}</small>
+                    {b.figure && (
+                      <Image
+                        alt={b.content}
+                        unoptimized
+                        src={"/api/v1/papers/" + id + "/figures/" + b.figure}
+                        width={1000}
+                        height={600}
+                        style={{
+                          display: "block",
+                          width: "100%",
+                          height: "auto",
+                          background: "white",
+                        }}
+                      />
+                    )}
                     <div>
                       {at < 0 ? (
                         b.content
