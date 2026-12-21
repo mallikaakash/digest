@@ -1,14 +1,15 @@
 const get=id=>document.getElementById(id);
 const tour=[
- ["Import","import","Bring an article into your library.","Upload a PDF or paste an arXiv, Hugging Face or direct PDF link. Digest turns readable web articles into searchable PDFs and keeps the source link."],
- ["Study guide","guide","Find the main ideas first.","Open an indexed paper for key passages and page links. Connect a model to explain each section, including what to focus on and what to skim."],
+ ["Import","import","Bring an article into your library.","Upload a PDF, HTML or XML file, or paste a DOI or public link. For arXiv and Hugging Face papers, Digest looks for the original TeX first."],
+ ["Articles","article","Keep figures with the text.","Save a public article as a searchable PDF. Read source shows captured figures offline, right beside the passages that explain them."],
+ ["Study guide","guide","Find the main ideas first.","Start with key passages offline. Build a paper guide with your model to trace claims to quotations and separate reported limitations from questions worth asking."],
  ["Annotate","notes","Keep the thought with the passage.","Select text to highlight, underline or add a comment. Search the notebook and jump straight back to the passage."],
  ["Draw","sketch","Draw directly on the paper.","Use Excalidraw to circle a figure, connect ideas with arrows or add a text box. Select a drawing to move, resize or edit it."],
  ["Notebook","drawing","Give your notes some room.","Expand the margin for diagrams. Write notes with Markdown and equations, then export a Markdown notebook or an annotated PDF."],
  ["Research canvas","board","Connect ideas across papers.","Clip a figure or send a passage to a shared canvas. Arrange the pieces, sketch connections and follow a source link back to its page."],
  ["Ask","read","Check the evidence.","Turn on Research for up to three extra searches within a paper. Ask follow-ups, open cited pages or start a separate chat to compare papers."],
  ["Quiz","quiz","Test what stuck.","Generate questions from the paper, submit your answers and revisit the source for anything you missed."],
- ["GitHub","archive","Keep a record of what you learned.","Add a takeaway and preview the files before saving. Each paper gets a folder with its PDF, reading guide, notes, drawings, chat and quizzes."]
+ ["GitHub","archive","Keep a record of what you learned.","Add a takeaway and preview the files before saving. Save the index, guide and notes in one repository you own. Restore an index later without repeating the analysis."]
 ];
 let index = 1;
 const viewer = get("viewer");
@@ -111,7 +112,7 @@ function show(i, animate = true) {
     get("detail").textContent = get("explain").textContent = description;
     get("step-count").textContent = get("page-count").textContent = (index + 1) + " / " + tour.length;
     const box = document.querySelector(".enlarge");
-    box.scrollLeft = ["import","archive"].includes(tour[index][1]) ? (box.scrollWidth - box.clientWidth) / 2 : box.scrollWidth;
+    box.scrollLeft = ["import","archive"].includes(tour[index][1]) ? (box.scrollWidth - box.clientWidth) / 2 : tour[index][1] === "article" ? 0 : box.scrollWidth;
     if (moving) flip(viewport, backwards ? snapshot(image, rect) : old, backwards ? old : null, backwards);
   }
   if (!animate || pages[next].complete) commit();
